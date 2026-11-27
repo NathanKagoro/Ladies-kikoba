@@ -491,9 +491,9 @@
   const empty = (msg, icon = "heart") => `<div class="empty">${ic(icon)}<div>${esc(msg)}</div></div>`;
 
   /* ================= Welcome & Lock ================= */
-  const logo = `<svg class="logo" viewBox="0 0 120 120"><rect width="120" height="120" rx="32" fill="#e4eefb"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#f08bb3" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#d4447f"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#3a86c8" stroke-width="5" stroke-linecap="round"/></svg>`;
+  const logo = `<svg class="logo" viewBox="0 0 120 120"><rect width="120" height="120" rx="32" fill="#fbe6ee"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#f08bb3" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#d4447f"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#3a86c8" stroke-width="5" stroke-linecap="round"/></svg>`;
 
-  const logoMark = `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="32" fill="#e4eefb"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#e692b3" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#c45a85"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#3f74bd" stroke-width="5" stroke-linecap="round"/></svg>`;
+  const logoMark = `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="32" fill="#fbe6ee"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#e692b3" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#c45a85"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#3f74bd" stroke-width="5" stroke-linecap="round"/></svg>`;
   function langSwitch() {
     return `<div class="lang-switch">${["en", "sw"].map((l) => `<button data-lang="${l}" class="${S.settings.lang === l ? "on" : ""}">${l.toUpperCase()}</button>`).join("")}</div>`;
   }
@@ -621,7 +621,7 @@
     const active = S.members.filter((m) => m.active !== false).length;
     const recent = [...S.meetings].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
     return `
-      <div class="topbar"><div class="greet"><small>${fdate(today())}</small><b>${esc(S.settings.groupName)}</b></div>${langSwitch()}</div>
+      <div class="masthead"><div class="mark">${esc(initials(S.settings.groupName))}</div><div class="txt"><div class="date">${ic("cal")}${fdate(today())}</div><div class="name">${esc(S.settings.groupName)}</div></div>${langSwitch()}</div>
       <div class="hero">
         <div class="head"><div class="eyebrow">${t("cashBox")}</div>${syncPill()}</div>
         <div class="big">${bigMoney(T.cash)}</div>
@@ -1147,7 +1147,7 @@
   /* ================= Member's own view ================= */
   function viewMe() {
     const D = C.statement;
-    const top = `<div class="topbar"><div class="greet"><small>${t("myKikoba")}</small><b>${D ? esc(t("hello", { x: D.name.split(" ")[0] })) : t("myKikoba")}</b></div>${langSwitch()}<button class="icon-btn" data-act="logout" aria-label="logout">${ic("out")}</button></div>`;
+    const top = `<div class="masthead"><div class="mark">${D ? esc(initials(D.name)) : "K"}</div><div class="txt"><div class="date">${ic("cal")}${fdate(today())}</div><div class="name">${D ? esc(t("hello", { x: D.name.split(" ")[0] })) : t("myKikoba")}</div></div>${langSwitch()}<button class="icon-btn" data-act="logout" aria-label="logout">${ic("out")}</button></div>`;
     if (!D) return top + empty(t("noStatement"), "heart");
     const att = (a) => t(a === "p" ? "present" : a === "l" ? "late" : "absent");
     return top + `

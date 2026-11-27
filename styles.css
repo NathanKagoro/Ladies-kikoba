@@ -424,111 +424,129 @@ textarea { min-height: 80px; resize: vertical; }
   .tabs a.brand { flex-direction: row; justify-content: flex-start; }
 }
 
-/* ================= Colour theme: solid colour surfaces, navy text ================= */
+/* ================= Colour theme: pink-led, solid colours, white cards ================= */
 :root {
-  --bg: #e9f1fb;
-  --ink: #1f3557;
-  --ink-2: #3a5680;
-  --muted: #6d82a6;
-  --line: #f3d4e1;
+  --bg: #fcecf3;
+  --ink: #2a2440;
+  --ink-2: #5a4a6b;
+  --muted: #8a7a96;
+  --line: #f6d9e5;
   --navy: #22406a;
-  --card: #fdeef4;
-  --card-b: #dceafa;
-  --field: #f5f9fe;
+  --plum: #3b2346;
+  --pink-deep: #a8346a;
+  --field: #fff8fb;
 }
 body { background: var(--bg); color: var(--ink); }
-h1, h2, h3 { color: var(--navy); }
+h1, h2, h3 { color: var(--plum); }
 
-/* Hero: solid blue with light text */
-.hero { background: var(--blue-600); border-color: var(--blue-600); color: #fff; }
-.hero .eyebrow { color: var(--blue-200); }
+/* Header: group mark, date chip, big name */
+.masthead { display: flex; align-items: center; gap: 14px; margin: 4px 0 20px; }
+.masthead .mark {
+  width: 54px; height: 54px; border-radius: 18px; flex: none; display: grid; place-items: center;
+  background: var(--pink-600); color: #fff; font-weight: 800; font-size: 19px; letter-spacing: 0.02em;
+  box-shadow: 0 10px 22px -10px rgba(168, 52, 106, 0.7);
+}
+.masthead .txt { flex: 1; min-width: 0; }
+.masthead .date {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  background: var(--white); color: var(--pink-deep); font-weight: 700; font-size: 12.5px; margin-bottom: 5px;
+}
+.masthead .date svg { width: 14px; height: 14px; }
+.masthead .name { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; color: var(--plum); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 980px) { .masthead .name { font-size: 30px; } .masthead .mark { width: 62px; height: 62px; font-size: 22px; } }
+
+/* Hero: solid pink with white text */
+.hero { background: var(--pink-500); border-color: var(--pink-500); color: #fff; box-shadow: 0 18px 40px -22px rgba(168, 52, 106, 0.8); }
+.hero .eyebrow { color: var(--pink-100); }
 .hero .group, .hero .group a { color: #fff; }
-.hero .big small, .hero .sub { color: var(--blue-200); }
-.hero .split div { background: var(--blue-800); border: 0; }
-.hero .split div:nth-child(2) { background: var(--pink-500); }
-.hero .split small { color: var(--blue-200); }
+.hero .big small, .hero .sub { color: var(--pink-100); }
+.hero .split div { background: var(--white); border: 0; }
+.hero .split div:nth-child(2) { background: var(--pink-deep); }
+.hero .split small { color: var(--pink-600); }
+.hero .split b { color: var(--plum); }
 .hero .split div:nth-child(2) small { color: var(--pink-100); }
-.hero .split b { color: #fff; }
-.hero .sync { background: var(--blue-800); border: 0; color: #fff; }
-.hero .progress { background: var(--blue-800) !important; }
+.hero .split div:nth-child(2) b { color: #fff; }
+.hero .sync, .hero .head .sync { background: var(--pink-deep); border: 0; color: #fff; }
+.hero .progress { background: var(--pink-deep) !important; }
+.hero .progress i { background: var(--white); }
 
-/* Cards and lists: soft pink, blue alternates */
-.card { background: var(--card); border-color: var(--line); }
-.card.blue { background: var(--card-b); border-color: var(--blue-200); }
+/* White cards with pink edges */
+.card, .list, .mrow { background: var(--white); border-color: var(--line); }
 .card.pink { background: var(--pink-100); border-color: var(--pink-200); }
-.list { background: var(--card); border-color: var(--line); }
+.card.blue { background: var(--blue-100); border-color: var(--blue-200); }
 .row { border-bottom-color: var(--line); }
-.row:hover { background: var(--pink-100); }
-.row .end { color: var(--navy); }
+.row:hover { background: var(--pink-50); }
+.row .end { color: var(--plum); }
 .kv { border-bottom-color: var(--line); }
 .card.blue .kv { border-bottom-color: var(--blue-200); }
 .kv span { color: var(--ink-2); }
-.kv b { color: var(--navy); }
+.kv b { color: var(--plum); }
+.progress i { background: var(--pink-500); }
 
-/* Stat tiles: blue and pink, with solid icon chips */
-.stat { background: var(--card-b); border-color: var(--blue-200); }
+/* Stat tiles: mostly pink, one blue accent */
+.stat { background: var(--white); border-color: var(--line); }
 .stat.p { background: var(--pink-100); border-color: var(--pink-200); }
-.stat .ic { background: var(--blue-600); color: #fff; }
-.stat.p .ic { background: var(--pink-500); color: #fff; }
+.stat .ic { background: var(--pink-500); color: #fff; }
+.stat.p .ic { background: var(--pink-deep); color: #fff; }
+.stats .stat:last-child .ic { background: var(--blue-600); }
 .stat small, .stat .foot { color: var(--ink-2); }
-.stat b { color: var(--navy); }
+.stat b { color: var(--plum); }
 
-/* Quick actions: bold solid tiles */
+/* Quick actions */
 .quick a { border: 0; color: #fff; background: var(--pink-500); }
-.quick a:nth-child(2) { background: var(--blue-600); }
-.quick a:nth-child(3) { background: var(--navy); }
-.quick a span, .quick a:nth-child(2) span { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.quick a:nth-child(2) { background: var(--pink-deep); }
+.quick a:nth-child(3) { background: var(--blue-600); }
+.quick a span, .quick a:nth-child(2) span { background: rgba(255, 255, 255, 0.2); color: #fff; }
 
 /* Meeting cards */
-.mrow { background: var(--card); border-color: var(--line); }
-.mrow.absent { background: #e3e9f2; opacity: 0.85; }
-.mrow .head .title { color: var(--navy); }
-.seg { background: var(--card-b); }
-.stepper { background: var(--pink-200); }
-.toggle span { background: var(--blue-300); }
-.totals { background: var(--navy); }
+.mrow.absent { background: #f4eef2; opacity: 0.85; }
+.mrow .head .title { color: var(--plum); }
+.seg { background: var(--pink-50); }
+.stepper { background: var(--pink-100); }
+.toggle span { background: var(--pink-200); }
+.totals { background: var(--plum); }
 
 /* Controls */
-input[type=text], input[type=tel], input[type=number], input[type=date], input[type=password], select, textarea { background: var(--field); border-color: var(--blue-200); color: var(--ink); }
-.field label { color: var(--navy); }
-.btn.ghost { background: var(--blue-200); color: var(--navy); border-color: var(--blue-200); }
-.btn.danger { background: #fbe1e6; border-color: #f3cdd4; }
-.icon-btn { background: var(--blue-200); border-color: var(--blue-200); color: var(--navy); }
-.lang-switch { background: var(--blue-200); border-color: var(--blue-200); }
-.lang-switch button { color: var(--ink-2); }
+input[type=text], input[type=tel], input[type=number], input[type=date], input[type=password], select, textarea { background: var(--field); border-color: var(--pink-200); color: var(--ink); }
+.field label { color: var(--plum); }
+.btn.ghost { background: var(--white); color: var(--pink-deep); border-color: var(--pink-200); }
+.btn.blue { background: var(--pink-deep); box-shadow: 0 8px 20px -8px rgba(168, 52, 106, 0.6); }
+.btn.danger { background: var(--white); border-color: #f3cdd4; }
+.icon-btn { background: var(--white); border-color: var(--line); color: var(--pink-deep); }
+.lang-switch { background: var(--white); border-color: var(--line); }
+.lang-switch button { color: var(--muted); }
 .lang-switch button.on { background: var(--pink-500); color: #fff; }
-.sync { background: var(--blue-200); border-color: var(--blue-200); color: var(--navy); }
-.chip { background: var(--card-b); border-color: var(--blue-200); color: var(--navy); }
+.sync { background: var(--white); border-color: var(--line); color: var(--plum); }
+.chip { background: var(--white); border-color: var(--pink-200); color: var(--plum); }
 .chip:has(input:checked) { background: var(--pink-500); border-color: var(--pink-500); color: #fff; }
-.avatar { background: var(--pink-200); color: var(--pink-600); }
-.avatar.b { background: var(--blue-200); color: var(--blue-800); }
-.empty { background: var(--card-b); border-color: var(--blue-300); color: var(--ink-2); }
-.note { background: var(--card-b); border-color: var(--blue-200); }
+.avatar { background: var(--pink-100); color: var(--pink-deep); }
+.avatar.b { background: var(--blue-100); color: var(--blue-800); }
+.empty { background: var(--white); border-color: var(--pink-200); color: var(--ink-2); }
+.note { background: var(--pink-50); border-color: var(--pink-100); color: var(--pink-deep); }
 .note.pink { background: var(--pink-100); border-color: var(--pink-200); }
-.code { background: var(--pink-100); border-color: var(--pink-400); color: var(--pink-600); }
-.topbar .greet small { color: var(--ink-2); }
-.topbar .greet b { color: var(--navy); }
-.section-title a { color: var(--pink-600); }
+.code { background: var(--white); border-color: var(--pink-400); color: var(--pink-deep); }
+.section-title a { color: var(--pink-deep); }
 
-/* Navigation: solid navy */
-.tabs { background: var(--navy); border-color: var(--navy); }
-.tabs a { color: var(--blue-300); }
+/* Navigation: white bar, pink active */
+.tabs { background: var(--white); border-color: var(--line); }
+.tabs a { color: var(--muted); }
 .tabs a.on { background: var(--pink-500); color: #fff; }
 
-/* Sheets, welcome, lock */
-.sheet { background: var(--card); }
+.sheet { background: var(--white); }
 .sheet .grab { background: var(--pink-200); }
-.choice button { background: var(--card); border-color: var(--line); }
-.choice button:nth-child(2) { background: var(--card-b); border-color: var(--blue-200); }
-.choice button b { color: var(--navy); }
-.keypad button { background: var(--card); border-color: var(--line); color: var(--navy); }
-.toast { background: var(--navy); }
+.choice button { background: var(--white); border-color: var(--line); }
+.choice button:nth-child(2) { background: var(--pink-100); border-color: var(--pink-200); }
+.choice button b { color: var(--plum); }
+.keypad button { background: var(--white); border-color: var(--line); color: var(--plum); }
+.toast { background: var(--plum); }
 
 @media (min-width: 980px) {
-  .tabs { background: var(--navy); border-right: 0; }
+  .tabs { background: var(--pink-600); border-right: 0; }
   .tabs .brand { color: #fff; }
-  .tabs .brand small, .tabs .side-foot { color: var(--blue-300); }
-  .tabs a:not(.brand):hover { background: var(--blue-800); color: #fff; }
-  .tabs a.on, .tabs a.on:hover { background: var(--pink-500); color: #fff; }
+  .tabs .brand small, .tabs .side-foot { color: var(--pink-100); }
+  .tabs a:not(.brand) { color: var(--pink-100); }
+  .tabs a:not(.brand):hover { background: var(--pink-deep); color: #fff; }
+  .tabs a.on, .tabs a.on:hover { background: var(--white); color: var(--pink-deep); }
 }
-.hero .head .sync { background: var(--blue-800); color: #fff; border: 0; }
+.masthead .name { white-space: normal; overflow-wrap: anywhere; }
+.masthead .lang-switch { align-self: flex-start; margin-top: 4px; }
