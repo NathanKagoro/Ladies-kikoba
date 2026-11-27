@@ -11,7 +11,7 @@
       home: "Home", members: "Members", meetings: "Meetings", loans: "Loans", more: "More",
       cashBox: "Cash in the box", loanFund: "Loan fund", socialFund: "Social fund",
       sharesBought: "Shares bought", loansOut: "Loans outstanding", unpaidFines: "Unpaid fines",
-      activeMembers: "Members", startMeeting: "Meeting", addMember: "Add member", newLoan: "New loan",
+      activeMembers: "Members", startMeeting: "Start meeting", addMember: "Add member", newLoan: "New loan",
       recent: "Recent meetings", seeAll: "See all", noMeetings: "No meetings yet. Start the first one when the group sits.",
       noMembers: "No members yet. Add the women in your group to begin.", noLoans: "No loans given yet.",
       name: "Full name", phone: "Phone", role: "Role", kin: "Next of kin", joined: "Joined",
@@ -86,7 +86,7 @@
       home: "Nyumbani", members: "Wanachama", meetings: "Vikao", loans: "Mikopo", more: "Zaidi",
       cashBox: "Fedha sandukuni", loanFund: "Mfuko wa mikopo", socialFund: "Mfuko wa jamii",
       sharesBought: "Hisa zilizonunuliwa", loansOut: "Mikopo inayodaiwa", unpaidFines: "Faini zisizolipwa",
-      activeMembers: "Wanachama", startMeeting: "Kikao", addMember: "Mwanachama", newLoan: "Mkopo mpya",
+      activeMembers: "Wanachama", startMeeting: "Anza kikao", addMember: "Mwanachama mpya", newLoan: "Mkopo mpya",
       recent: "Vikao vya karibuni", seeAll: "Vyote", noMeetings: "Hakuna vikao bado. Anzeni kikao cha kwanza.",
       noMembers: "Hakuna wanachama bado. Ongeza akina mama wa kikundi chako.", noLoans: "Hakuna mikopo bado.",
       name: "Jina kamili", phone: "Simu", role: "Wadhifa", kin: "Mtu wa karibu", joined: "Alijiunga",
@@ -479,7 +479,7 @@
     const map = { home: "home", members: "members", member: "members", meetings: "meetings", meeting: "meetings", loans: "loans", loan: "loans" };
     const cur = map[r] || "more";
     const items = [["home", "home"], ["members", "users"], ["meetings", "cal"], ["loans", "coins"], ["more", "grid"]];
-    tabs.innerHTML = `<a class="brand" href="#/home">${logoMark}<span>Kikoba<small>${esc(S.settings.groupName)}</small></span></a>` +
+    tabs.innerHTML = `<a class="brand" href="#/home"><b>Ki<em>koba</em></b><small>${esc(S.settings.groupName)}</small></a>` +
       items.map(([k, i]) => `<a href="#/${k}" class="${cur === k ? "on" : ""}">${ic(i)}<span>${t(k)}</span></a>`).join("") +
       `<div class="side-foot">${isAdmin() ? t("signedInAs", { x: prettyPhone(C.phone) }) : t("localOnly")}</div>`;
     tabs.hidden = false;
@@ -504,7 +504,7 @@
 
   function viewWelcome() {
     const s = S.settings;
-    const choice = (h, i, title, sub, pink) => `<button data-go="${h}"><span class="avatar ${pink ? "" : "b"}">${ic(i)}</span><span><b>${title}</b><small>${sub}</small></span>${ic("chev")}</button>`;
+    const choice = (h, i, title, sub, pink) => `<button data-go="${h}"><span class="avatar ${pink ? "" : "b"}">${ic(i)}</span><span><b>${title}</b></span>${ic("chev")}</button>`;
     if (sb) return `<div class="welcome">${logo}<div style="margin-bottom:18px">${langSwitch()}</div>
       <h1>${t("welcome")}</h1><p>${t("welcomeText")}</p>
       <div class="choice">
@@ -621,8 +621,9 @@
     const active = S.members.filter((m) => m.active !== false).length;
     const recent = [...S.meetings].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
     return `
-      <div class="masthead"><div class="mark">${esc(initials(S.settings.groupName))}</div><div class="txt"><div class="date">${ic("cal")}${fdate(today())}</div><div class="name">${esc(S.settings.groupName)}</div></div>${langSwitch()}</div>
       <div class="hero">
+        <div class="hero-top"><div><div class="date">${longDate()}</div><h1 class="gname">${styledName(S.settings.groupName)}</h1></div>${langSwitch()}</div>
+        <div class="hero-rule"></div>
         <div class="head"><div class="eyebrow">${t("cashBox")}</div>${syncPill()}</div>
         <div class="big">${bigMoney(T.cash)}</div>
         <div class="split">
@@ -631,19 +632,28 @@
         </div>
       </div>
       <div class="quick">
-        <a href="#/meeting/new"><span>${ic("cal")}</span>${t("startMeeting")}</a>
+        <a href="#/meeting/new" class="primary"><span>${ic("cal")}</span>${t("startMeeting")}</a>
         <a href="#" data-act="addMember"><span>${ic("plus")}</span>${t("addMember")}</a>
         <a href="#" data-act="newLoan"><span>${ic("coins")}</span>${t("newLoan")}</a>
       </div>
       <div class="stats">
         <div class="stat"><div class="ic">${ic("users")}</div><small>${t("activeMembers")}</small><b>${active}</b></div>
-        <div class="stat p"><div class="ic">${ic("piggy")}</div><small>${t("sharesBought")}</small><b>${T.sharesN}</b></div>
+        <div class="stat"><div class="ic">${ic("piggy")}</div><small>${t("sharesBought")}</small><b>${T.sharesN}</b></div>
         <div class="stat p"><div class="ic">${ic("coins")}</div><small>${t("loansOut")}</small><b>${money(T.outstanding)}</b></div>
-        <div class="stat"><div class="ic">${ic("alert")}</div><small>${t("unpaidFines")}</small><b>${money(T.finesUnpaid)}</b></div>
+        <div class="stat p"><div class="ic">${ic("alert")}</div><small>${t("unpaidFines")}</small><b>${money(T.finesUnpaid)}</b></div>
       </div>
       <div class="section-title"><h2>${t("recent")}</h2><a href="#/meetings">${t("seeAll")}</a></div>
-      ${recent.length ? `<div class="list">${recent.map(meetingRow).join("")}</div>` : empty(t("noMeetings"), "cal")}
-      <p class="muted" style="font-size:13px;text-align:center">${t("installNote")}</p>`;
+      ${recent.length ? `<div class="list">${recent.map(meetingRow).join("")}</div>` : empty(t("noMeetings"), "cal")}`;
+  }
+  function longDate() {
+    try { return new Date().toLocaleDateString(S.settings.lang === "sw" ? "sw-TZ" : "en-GB", { weekday: "long", day: "numeric", month: "long" }); }
+    catch (e) { return fdate(today()); }
+  }
+  // Last word of the name in pink: "Wanawake <em>Imara</em>"
+  function styledName(n) {
+    const w = String(n || "").trim().split(/\s+/);
+    if (w.length < 2) return esc(n);
+    return esc(w.slice(0, -1).join(" ")) + " <em>" + esc(w[w.length - 1]) + "</em>";
   }
 
   /* ================= Members ================= */
@@ -751,9 +761,11 @@
   }
   function meetingRow(mt) {
     const x = meetingTotals(mt);
-    return `<a class="row" href="#/meeting/${mt.id}"><div class="avatar b">${ic("cal").replace("<svg", '<svg style="width:20px;height:20px"')}</div>
-      <div class="main"><div class="title">${fdate(mt.date)}</div><div class="meta">${t("presentN", { n: x.present })} · ${t("ofShares", { n: x.shares })}</div></div>
-      <div class="end">${money(x.total)}<small>${t("collected")}</small></div></a>`;
+    const d = new Date(mt.date + "T00:00:00");
+    let mon = ""; try { mon = d.toLocaleDateString(S.settings.lang === "sw" ? "sw-TZ" : "en-GB", { month: "short" }); } catch (e) {}
+    return `<a class="row" href="#/meeting/${mt.id}"><div class="dblock"><b>${d.getDate()}</b><small>${esc(mon)}</small></div>
+      <div class="main"><div class="title">${t("presentN", { n: x.present })}</div><div class="meta">${t("ofShares", { n: x.shares })} · ${d.getFullYear()}</div></div>
+      <div class="end">${money(x.total)}</div></a>`;
   }
   function viewMeetings() {
     const list = [...S.meetings].sort((a, b) => b.date.localeCompare(a.date));
@@ -780,8 +792,8 @@
       return `<div class="mrow ${e.att === "a" ? "absent" : ""}" data-id="${m.id}">
         <div class="head"><div class="avatar">${esc(initials(m.name))}</div><div class="main"><div class="title">${esc(m.name)}</div><div class="meta">${t("ofShares", { n: memberShares(m.id).n })}</div></div></div>
         <div class="seg">${["p", "l", "a"].map((v) => `<button type="button" data-v="${v}" class="${e.att === v ? "on" : ""}">${t(v === "p" ? "present" : v === "l" ? "late" : "absent")}</button>`).join("")}</div>
-        <div class="mline"><span>${t("shares")}<small>${money(draft.sharePrice)} @</small></span><div class="stepper"><button type="button" data-s="-1">−</button><b>${e.shares || 0}</b><button type="button" data-s="1">+</button></div></div>
-        <div class="mline"><span>${t("social")}<small>${money(S.settings.socialFee)}</small></span><label class="toggle"><input type="checkbox" data-social ${e.social ? "checked" : ""}><span></span></label></div>
+        <div class="mline"><span>${t("shares")}</span><div class="stepper"><button type="button" data-s="-1">−</button><b>${e.shares || 0}</b><button type="button" data-s="1">+</button></div></div>
+        <div class="mline"><span>${t("social")}</span><label class="toggle"><input type="checkbox" data-social ${e.social ? "checked" : ""}><span></span></label></div>
         ${bal >= 1 ? `<div class="mline"><span>${t("repay")}<small>${t("balance")} ${money(bal)}</small></span><input type="number" inputmode="numeric" min="0" data-repay value="${draft.repay[m.id] || ""}" placeholder="0"></div>` : ""}
       </div>`;
     }).join("");
@@ -1050,7 +1062,7 @@
       ${T.outstanding >= 1 ? `<div class="note pink">${t("outstandingWarn", { x: money(T.outstanding) })}</div>` : ""}
       ${rows.length ? `<div class="list">${rows.map((r) => `<a class="row" href="#/member/${r.m.id}"><div class="avatar">${esc(initials(r.m.name))}</div>
         <div class="main"><div class="title">${esc(r.m.name)}</div><div class="meta">${t("ofShares", { n: r.sh.n })}${r.debt >= 1 ? " · " + t("lessLoan", { x: money(r.debt) }) : ""}</div></div>
-        <div class="end">${money(r.gross - r.debt)}<small>${t("payout")}</small></div></a>`).join("")}</div>` : empty(t("noMeetings"), "pie")}
+        <div class="end">${money(r.gross - r.debt)}</div></a>`).join("")}</div>` : empty(t("noMeetings"), "pie")}
       ${rows.length ? `<button class="btn ghost block" data-act="waShareout">${ic("wa")}${t("shareWA")}</button>` : ""}`;
   }
   // The pot as if every loan and fine were settled. Each debt is then taken from that member's payout.
@@ -1147,11 +1159,13 @@
   /* ================= Member's own view ================= */
   function viewMe() {
     const D = C.statement;
-    const top = `<div class="masthead"><div class="mark">${D ? esc(initials(D.name)) : "K"}</div><div class="txt"><div class="date">${ic("cal")}${fdate(today())}</div><div class="name">${D ? esc(t("hello", { x: D.name.split(" ")[0] })) : t("myKikoba")}</div></div>${langSwitch()}<button class="icon-btn" data-act="logout" aria-label="logout">${ic("out")}</button></div>`;
+    const top = `<div class="topbar"><h1>${t("myKikoba")}</h1>${langSwitch()}<button class="icon-btn" data-act="logout" aria-label="logout">${ic("out")}</button></div>`;
     if (!D) return top + empty(t("noStatement"), "heart");
     const att = (a) => t(a === "p" ? "present" : a === "l" ? "late" : "absent");
     return top + `
       <div class="hero">
+        <div class="hero-top"><div><div class="date">${longDate()}</div><h1 class="gname">${esc(t("hello", { x: "" }))}<em>${esc(D.name.split(" ")[0])}</em></h1></div></div>
+        <div class="hero-rule"></div>
         <div class="eyebrow">${t("savings")} · ${esc(D.groupName)}</div>
         <div class="big">${bigMoney(D.savings)}</div>
         <div class="sub">${t("ofShares", { n: D.shares })}</div>
