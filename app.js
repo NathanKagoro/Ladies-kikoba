@@ -194,7 +194,7 @@
       settings: {
         groupName: "", sharePrice: 2000, maxShares: 5, socialFee: 1000, interestRate: 10,
         loanMultiple: 3, fineLate: 500, fineAbsent: 1000, fineLateRepay: 2000,
-        cycleStart: today(), lang: "sw", pin: ""
+        cycleStart: today(), lang: "en", pin: ""
       },
       members: [], meetings: [], loans: [], repayments: [], fines: [], payouts: []
     };
@@ -491,11 +491,11 @@
   const empty = (msg, icon = "heart") => `<div class="empty">${ic(icon)}<div>${esc(msg)}</div></div>`;
 
   /* ================= Welcome & Lock ================= */
-  const logo = `<svg class="logo" viewBox="0 0 120 120"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c7e2fa"/><stop offset="1" stop-color="#fcc8dc"/></linearGradient></defs><rect width="120" height="120" rx="32" fill="url(#lg)"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#f08bb3" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#d4447f"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#3a86c8" stroke-width="5" stroke-linecap="round"/></svg>`;
+  const logo = `<svg class="logo" viewBox="0 0 120 120"><rect width="120" height="120" rx="32" fill="#e4eefb"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#f08bb3" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#d4447f"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#3a86c8" stroke-width="5" stroke-linecap="round"/></svg>`;
 
-  const logoMark = `<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cfe0f6"/><stop offset="1" stop-color="#f5ccdc"/></linearGradient></defs><rect width="120" height="120" rx="32" fill="url(#lg2)"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#e692b3" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#c45a85"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#3f74bd" stroke-width="5" stroke-linecap="round"/></svg>`;
+  const logoMark = `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="32" fill="#e4eefb"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#e692b3" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#c45a85"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#3f74bd" stroke-width="5" stroke-linecap="round"/></svg>`;
   function langSwitch() {
-    return `<div class="lang-switch">${["sw", "en"].map((l) => `<button data-lang="${l}" class="${S.settings.lang === l ? "on" : ""}">${l.toUpperCase()}</button>`).join("")}</div>`;
+    return `<div class="lang-switch">${["en", "sw"].map((l) => `<button data-lang="${l}" class="${S.settings.lang === l ? "on" : ""}">${l.toUpperCase()}</button>`).join("")}</div>`;
   }
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-lang]");
