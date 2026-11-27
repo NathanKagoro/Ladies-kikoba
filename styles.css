@@ -423,3 +423,112 @@ textarea { min-height: 80px; resize: vertical; }
 @media (min-width: 980px) {
   .tabs a.brand { flex-direction: row; justify-content: flex-start; }
 }
+
+/* ================= Colour theme: solid colour surfaces, navy text ================= */
+:root {
+  --bg: #e9f1fb;
+  --ink: #1f3557;
+  --ink-2: #3a5680;
+  --muted: #6d82a6;
+  --line: #f3d4e1;
+  --navy: #22406a;
+  --card: #fdeef4;
+  --card-b: #dceafa;
+  --field: #f5f9fe;
+}
+body { background: var(--bg); color: var(--ink); }
+h1, h2, h3 { color: var(--navy); }
+
+/* Hero: solid blue with light text */
+.hero { background: var(--blue-600); border-color: var(--blue-600); color: #fff; }
+.hero .eyebrow { color: var(--blue-200); }
+.hero .group, .hero .group a { color: #fff; }
+.hero .big small, .hero .sub { color: var(--blue-200); }
+.hero .split div { background: var(--blue-800); border: 0; }
+.hero .split div:nth-child(2) { background: var(--pink-500); }
+.hero .split small { color: var(--blue-200); }
+.hero .split div:nth-child(2) small { color: var(--pink-100); }
+.hero .split b { color: #fff; }
+.hero .sync { background: var(--blue-800); border: 0; color: #fff; }
+.hero .progress { background: var(--blue-800) !important; }
+
+/* Cards and lists: soft pink, blue alternates */
+.card { background: var(--card); border-color: var(--line); }
+.card.blue { background: var(--card-b); border-color: var(--blue-200); }
+.card.pink { background: var(--pink-100); border-color: var(--pink-200); }
+.list { background: var(--card); border-color: var(--line); }
+.row { border-bottom-color: var(--line); }
+.row:hover { background: var(--pink-100); }
+.row .end { color: var(--navy); }
+.kv { border-bottom-color: var(--line); }
+.card.blue .kv { border-bottom-color: var(--blue-200); }
+.kv span { color: var(--ink-2); }
+.kv b { color: var(--navy); }
+
+/* Stat tiles: blue and pink, with solid icon chips */
+.stat { background: var(--card-b); border-color: var(--blue-200); }
+.stat.p { background: var(--pink-100); border-color: var(--pink-200); }
+.stat .ic { background: var(--blue-600); color: #fff; }
+.stat.p .ic { background: var(--pink-500); color: #fff; }
+.stat small, .stat .foot { color: var(--ink-2); }
+.stat b { color: var(--navy); }
+
+/* Quick actions: bold solid tiles */
+.quick a { border: 0; color: #fff; background: var(--pink-500); }
+.quick a:nth-child(2) { background: var(--blue-600); }
+.quick a:nth-child(3) { background: var(--navy); }
+.quick a span, .quick a:nth-child(2) span { background: rgba(255, 255, 255, 0.18); color: #fff; }
+
+/* Meeting cards */
+.mrow { background: var(--card); border-color: var(--line); }
+.mrow.absent { background: #e3e9f2; opacity: 0.85; }
+.mrow .head .title { color: var(--navy); }
+.seg { background: var(--card-b); }
+.stepper { background: var(--pink-200); }
+.toggle span { background: var(--blue-300); }
+.totals { background: var(--navy); }
+
+/* Controls */
+input[type=text], input[type=tel], input[type=number], input[type=date], input[type=password], select, textarea { background: var(--field); border-color: var(--blue-200); color: var(--ink); }
+.field label { color: var(--navy); }
+.btn.ghost { background: var(--blue-200); color: var(--navy); border-color: var(--blue-200); }
+.btn.danger { background: #fbe1e6; border-color: #f3cdd4; }
+.icon-btn { background: var(--blue-200); border-color: var(--blue-200); color: var(--navy); }
+.lang-switch { background: var(--blue-200); border-color: var(--blue-200); }
+.lang-switch button { color: var(--ink-2); }
+.lang-switch button.on { background: var(--pink-500); color: #fff; }
+.sync { background: var(--blue-200); border-color: var(--blue-200); color: var(--navy); }
+.chip { background: var(--card-b); border-color: var(--blue-200); color: var(--navy); }
+.chip:has(input:checked) { background: var(--pink-500); border-color: var(--pink-500); color: #fff; }
+.avatar { background: var(--pink-200); color: var(--pink-600); }
+.avatar.b { background: var(--blue-200); color: var(--blue-800); }
+.empty { background: var(--card-b); border-color: var(--blue-300); color: var(--ink-2); }
+.note { background: var(--card-b); border-color: var(--blue-200); }
+.note.pink { background: var(--pink-100); border-color: var(--pink-200); }
+.code { background: var(--pink-100); border-color: var(--pink-400); color: var(--pink-600); }
+.topbar .greet small { color: var(--ink-2); }
+.topbar .greet b { color: var(--navy); }
+.section-title a { color: var(--pink-600); }
+
+/* Navigation: solid navy */
+.tabs { background: var(--navy); border-color: var(--navy); }
+.tabs a { color: var(--blue-300); }
+.tabs a.on { background: var(--pink-500); color: #fff; }
+
+/* Sheets, welcome, lock */
+.sheet { background: var(--card); }
+.sheet .grab { background: var(--pink-200); }
+.choice button { background: var(--card); border-color: var(--line); }
+.choice button:nth-child(2) { background: var(--card-b); border-color: var(--blue-200); }
+.choice button b { color: var(--navy); }
+.keypad button { background: var(--card); border-color: var(--line); color: var(--navy); }
+.toast { background: var(--navy); }
+
+@media (min-width: 980px) {
+  .tabs { background: var(--navy); border-right: 0; }
+  .tabs .brand { color: #fff; }
+  .tabs .brand small, .tabs .side-foot { color: var(--blue-300); }
+  .tabs a:not(.brand):hover { background: var(--blue-800); color: #fff; }
+  .tabs a.on, .tabs a.on:hover { background: var(--pink-500); color: #fff; }
+}
+.hero .head .sync { background: var(--blue-800); color: #fff; border: 0; }
