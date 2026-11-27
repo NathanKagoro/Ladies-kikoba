@@ -59,7 +59,28 @@
       quickAdd: "Quick actions", presentN: "{n} present", wa_meeting: "Meeting summary",
       noData: "Nothing here yet", optional: "optional", pick: "Choose",
       loanFor: "Loan for", fromWho: "Who", lastMeeting: "Last meeting",
-      installNote: "Tip: open in Chrome and choose \"Add to Home screen\" to use it like an app, even offline."
+      installNote: "Tip: open in Chrome and choose \"Add to Home screen\" to use it like an app, even offline.",
+      or: "or", myLimit: "My loan limit", synced: "Saved online", syncing: "Saving", notSynced: "Not synced", localOnly: "This phone only",
+      iAmAdmin: "I run the books", adminSub: "Katibu, mwenyekiti or treasurer",
+      iAmMember: "I'm a member", memberSub: "See my savings, loans and share-out",
+      newGroup: "Start a new kikoba", newGroupSub: "Set up your group for the first time",
+      login: "Log in", logout: "Log out", pin6: "PIN (6 digits)", pinNew: "Choose a 6-digit PIN", pinAgain: "Repeat the PIN",
+      joinCode: "Join code from the katibu", firstTime: "First time here? Use your join code", haveAccount: "Already set up? Log in",
+      register: "Create my login", badLogin: "Phone or PIN is wrong", badCode: "Phone or join code is wrong",
+      noAccess: "This login is not linked to any kikoba", netErr: "Could not connect. Check the internet and try again.",
+      pinMismatch: "The two PINs are different", pinShort: "The PIN must be 6 digits",
+      onlineCard: "Online access", goOnline: "Put the books online",
+      goOnlineText: "Create your admin login. The books are then saved online and every member can see her own statement.",
+      notConfigured: "Online logins are not switched on yet. The database details go in config.js.",
+      signedInAs: "Signed in as {x}", yourPhone: "Your phone number",
+      inviteTitle: "Member login", inviteText: "Give this code to {x}. She uses it once with her phone number to create her login.",
+      sendInvite: "Send invite on WhatsApp", needPhone: "Add her phone number to give her a login.",
+      makeAdmin: "Give admin access", adminDone: "She can now manage the books", adminWait: "She must log in once first",
+      conflict: "Updated from another device", myKikoba: "My kikoba", hello: "Habari, {x}",
+      expectedPayout: "Expected share-out", group: "Group", updatedAt: "Updated {x}",
+      noStatement: "Your statement appears after the katibu saves the next meeting.",
+      inviteMsg: "Karibu {g}! Open {u} and choose \"I'm a member\". Phone: {p}. Join code: {c}",
+      confirmLogout: "Log out of this phone? The books stay saved online.", wait: "Please wait"
     },
     sw: {
       home: "Nyumbani", members: "Wanachama", meetings: "Vikao", loans: "Mikopo", more: "Zaidi",
@@ -113,7 +134,28 @@
       quickAdd: "Haraka", presentN: "{n} walihudhuria", wa_meeting: "Muhtasari wa kikao",
       noData: "Hakuna kitu bado", optional: "si lazima", pick: "Chagua",
       loanFor: "Mkopo kwa", fromWho: "Nani", lastMeeting: "Kikao cha mwisho",
-      installNote: "Dokezo: fungua kwenye Chrome kisha chagua \"Add to Home screen\" uitumie kama app, hata bila mtandao."
+      installNote: "Dokezo: fungua kwenye Chrome kisha chagua \"Add to Home screen\" uitumie kama app, hata bila mtandao.",
+      or: "au", myLimit: "Kikomo changu cha mkopo", synced: "Imehifadhiwa", syncing: "Inahifadhi", notSynced: "Haijahifadhiwa", localOnly: "Simu hii tu",
+      iAmAdmin: "Mimi ni katibu", adminSub: "Katibu, mwenyekiti au mweka hazina",
+      iAmMember: "Mimi ni mwanachama", memberSub: "Ona akiba, mikopo na mgao wangu",
+      newGroup: "Anzisha kikoba kipya", newGroupSub: "Sajili kikundi chako mara ya kwanza",
+      login: "Ingia", logout: "Toka", pin6: "Namba ya siri (tarakimu 6)", pinNew: "Chagua namba ya siri ya tarakimu 6", pinAgain: "Rudia namba ya siri",
+      joinCode: "Namba ya kujiunga kutoka kwa katibu", firstTime: "Mara ya kwanza? Tumia namba ya kujiunga", haveAccount: "Tayari umejisajili? Ingia",
+      register: "Fungua akaunti yangu", badLogin: "Simu au namba ya siri si sahihi", badCode: "Simu au namba ya kujiunga si sahihi",
+      noAccess: "Akaunti hii haijaunganishwa na kikoba chochote", netErr: "Imeshindwa kuunganisha. Angalia mtandao ujaribu tena.",
+      pinMismatch: "Namba mbili hazifanani", pinShort: "Namba ya siri iwe tarakimu 6",
+      onlineCard: "Huduma ya mtandaoni", goOnline: "Weka vitabu mtandaoni",
+      goOnlineText: "Fungua akaunti yako ya katibu. Vitabu vitahifadhiwa mtandaoni na kila mwanachama ataona taarifa yake.",
+      notConfigured: "Akaunti za mtandaoni bado hazijawashwa. Taarifa za database zinawekwa kwenye config.js.",
+      signedInAs: "Umeingia kama {x}", yourPhone: "Namba yako ya simu",
+      inviteTitle: "Akaunti ya mwanachama", inviteText: "Mpe {x} namba hii. Ataitumia mara moja pamoja na simu yake kufungua akaunti.",
+      sendInvite: "Tuma mwaliko WhatsApp", needPhone: "Weka namba ya simu yake ili apate akaunti.",
+      makeAdmin: "Mpe ruhusa ya katibu", adminDone: "Sasa anaweza kusimamia vitabu", adminWait: "Lazima aingie mara moja kwanza",
+      conflict: "Imesasishwa kutoka kifaa kingine", myKikoba: "Kikoba changu", hello: "Habari, {x}",
+      expectedPayout: "Mgao unaotarajiwa", group: "Kikundi", updatedAt: "Imesasishwa {x}",
+      noStatement: "Taarifa yako itaonekana baada ya katibu kuhifadhi kikao kijacho.",
+      inviteMsg: "Karibu {g}! Fungua {u} kisha chagua \"Mimi ni mwanachama\". Simu: {p}. Namba ya kujiunga: {c}",
+      confirmLogout: "Toka kwenye simu hii? Vitabu vinabaki mtandaoni.", wait: "Subiri kidogo"
     }
   };
 
@@ -137,7 +179,12 @@
     wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8.5 19L4 20Z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a3.6 3.6 0 0 1-1.8-1.8l.8-1-1-2L9 9.5Z"/>',
     piggy: '<path d="M5 11a7 6 0 0 1 12.5-3.6L20 6.5V10l1 1.5v3l-2 .5-1.4 2.5V20h-3v-1.6a8 8 0 0 1-3.2 0V20h-3v-2.4A6 6 0 0 1 5 13.5"/><path d="M3 10.5c.5 1.4 1.3 2 2 2"/><circle cx="15.5" cy="10.5" r=".6" fill="currentColor"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
-    lock: '<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+    out: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l2 2M14 9l2 2"/>',
+    book: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7h6"/>',
+    spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+    cloud: '<path d="M7 18h10a4 4 0 0 0 .7-7.9A6 6 0 0 0 6.2 9 4.5 4.5 0 0 0 7 18Z"/>'
   };
   const ic = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 
@@ -162,8 +209,9 @@
     } catch (e) { return blank(); }
   }
   let S = load();
-  function save() {
+  function save(noPush) {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("Storage full"); }
+    if (!noPush) schedulePush();
   }
 
   /* ================= Helpers ================= */
@@ -234,6 +282,149 @@
     return { sharesN, sharesV, socialIn, issued, repaid, interest, finesPaid, finesUnpaid, payouts, outstanding, loanFund, socialFund, cash: loanFund + socialFund };
   }
 
+  /* ================= Cloud (Supabase) ================= */
+  const CFG = window.KIKOBA_CONFIG || {};
+  const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
+  const CLOUD_KEY = "kikoba.cloud";
+  let C = (() => { try { return JSON.parse(localStorage.getItem(CLOUD_KEY)) || {}; } catch (e) { return {}; } })();
+  const saveC = () => localStorage.setItem(CLOUD_KEY, JSON.stringify(C));
+  let syncState = C.dirty ? "off" : "ok";
+
+  function normPhone(p) {
+    let d = String(p || "").replace(/\D/g, "");
+    if (d.startsWith("0")) d = "255" + d.slice(1);
+    if (d.length === 9) d = "255" + d;
+    return d;
+  }
+  const emailOf = (p) => normPhone(p) + "@kikoba.app";
+  const prettyPhone = (p) => { const d = normPhone(p); return d.startsWith("255") ? "0" + d.slice(3) : d; };
+  const isAdmin = () => sb && C.role === "admin" && C.groupId;
+
+  function setSync(s) {
+    syncState = s;
+    const el = document.getElementById("sync"); if (el) el.outerHTML = syncPill();
+  }
+  function syncPill() {
+    if (!isAdmin()) return `<span class="sync" id="sync"><i></i>${t("localOnly")}</span>`;
+    const cls = syncState === "busy" ? "busy" : syncState === "off" ? "off" : "ok";
+    return `<span class="sync ${cls}" id="sync"><i></i>${t(cls === "busy" ? "syncing" : cls === "off" ? "notSynced" : "synced")}</span>`;
+  }
+
+  async function signIn(phone, pin) {
+    const { data, error } = await sb.auth.signInWithPassword({ email: emailOf(phone), password: pin });
+    if (error) throw error;
+    return data.user;
+  }
+  async function signUpOrIn(phone, pin) {
+    const { data, error } = await sb.auth.signUp({ email: emailOf(phone), password: pin });
+    if (error) { if (/registered|exists/i.test(error.message)) return signIn(phone, pin); throw error; }
+    if (!data.session) return signIn(phone, pin);
+    return data.user;
+  }
+  function keepLocal(state) {
+    const lang = S.settings.lang, pin = S.settings.pin;
+    const b = blank();
+    const n = Object.assign(b, state, { settings: Object.assign(b.settings, (state && state.settings) || {}) });
+    n.settings.lang = lang; n.settings.pin = pin;
+    return n;
+  }
+  async function pullGroup() {
+    const { data, error } = await sb.from("groups").select("state,version").eq("id", C.groupId).single();
+    if (error) throw error;
+    S = keepLocal(data.state); C.version = data.version; C.dirty = false; saveC(); save(true);
+  }
+  async function pullStatement() {
+    const { data, error } = await sb.from("statements").select("data").eq("group_id", C.groupId).eq("phone", C.phone).maybeSingle();
+    if (error) throw error;
+    C.statement = data ? data.data : null; saveC();
+  }
+  async function resolveAccess(user) {
+    const { data: adm, error } = await sb.from("group_admins").select("group_id").eq("user_id", user.id);
+    if (error) throw error;
+    if (adm && adm.length) { C = { role: "admin", groupId: adm[0].group_id, phone: normPhone(user.email) }; await pullGroup(); saveC(); return; }
+    const { data: links } = await sb.from("member_links").select("group_id,phone").eq("user_id", user.id);
+    if (links && links.length) { C = { role: "member", groupId: links[0].group_id, phone: links[0].phone }; await pullStatement(); saveC(); return; }
+    await sb.auth.signOut();
+    throw new Error("noAccess");
+  }
+
+  // Each member's private statement, published by the admin on every save
+  function statementData(m) {
+    const T = totals(); const pot = sharePot(T); const perShare = T.sharesN ? pot / T.sharesN : 0;
+    const sh = memberShares(m.id);
+    const hist = [...S.meetings].filter((mt) => mt.entries[m.id]).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12)
+      .map((mt) => { const e = mt.entries[m.id]; return { date: mt.date, att: e.att, shares: e.shares || 0, social: e.social || 0 }; });
+    return {
+      name: m.name, role: m.role || "member", groupName: S.settings.groupName, sharePrice: S.settings.sharePrice,
+      shares: sh.n, savings: sh.v, social: memberSocial(m.id), loanBal: memberLoanBal(m.id), limit: loanLimit(m.id),
+      unpaidFines: memberUnpaidFines(m.id), payout: sh.n * perShare - memberLoanBal(m.id) - memberUnpaidFines(m.id),
+      loans: S.loans.filter((l) => l.memberId === m.id).sort((a, b) => b.date.localeCompare(a.date)).map((l) => ({
+        amount: l.amount, date: l.date, due: addMonths(l.date, l.months), total: loanDue(l), paid: loanPaid(l), bal: loanBal(l), status: loanStatus(l)
+      })),
+      fines: S.fines.filter((f) => f.memberId === m.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20).map((f) => ({ date: f.date, amount: f.amount, reason: f.reason, paid: !!f.paid })),
+      history: hist,
+      group: { cash: T.cash, loanFund: T.loanFund, socialFund: T.socialFund, members: S.members.filter((x) => x.active !== false).length, perShare },
+      updated: new Date().toISOString()
+    };
+  }
+  function ensureCode(m) { if (!m.code) { m.code = String(Math.floor(100000 + Math.random() * 900000)); save(true); } return m.code; }
+  function buildPayload() {
+    const statements = [], codes = [];
+    for (const m of S.members) {
+      const phone = normPhone(m.phone); if (!phone) continue;
+      statements.push({ phone, data: statementData(m) });
+      if (m.active !== false) codes.push({ phone, code: ensureCode(m) });
+    }
+    const state = JSON.parse(JSON.stringify(S)); state.settings.pin = ""; delete state.settings.lang;
+    return { state, statements, codes };
+  }
+
+  let pushTimer = null, pushing = false, pushAgain = false;
+  function schedulePush() {
+    if (!isAdmin()) return;
+    C.dirty = true; saveC(); setSync("busy");
+    clearTimeout(pushTimer); pushTimer = setTimeout(push, 1200);
+  }
+  async function push() {
+    if (!isAdmin()) return;
+    if (pushing) { pushAgain = true; return; }
+    pushing = true; setSync("busy");
+    try {
+      const p = buildPayload();
+      const { data, error } = await sb.rpc("save_group", { gid: C.groupId, p_state: p.state, p_version: C.version || 0, p_statements: p.statements, p_codes: p.codes });
+      if (error) {
+        if (/conflict/.test(error.message)) { await pullGroup(); toast(t("conflict")); render(); setSync("ok"); }
+        else throw error;
+      } else { C.version = data; C.dirty = false; saveC(); setSync("ok"); }
+    } catch (e) { setSync("off"); }
+    pushing = false;
+    if (pushAgain) { pushAgain = false; push(); }
+  }
+  async function goOnline(phone, pin) {
+    await signUpOrIn(phone, pin);
+    const st = JSON.parse(JSON.stringify(S)); st.settings.pin = ""; delete st.settings.lang;
+    const { data, error } = await sb.rpc("create_group", { p_state: st });
+    if (error) throw error;
+    C = { role: "admin", groupId: data, version: 0, phone: normPhone(phone) }; saveC();
+    await push();
+  }
+  async function logout() {
+    if (C.dirty) await push();
+    try { await sb.auth.signOut(); } catch (e) {}
+    const lang = S.settings.lang;
+    C = {}; saveC(); S = blank(); S.settings.lang = lang; save(true);
+    unlocked = false; sessionStorage.removeItem(UNLOCK_KEY);
+    go("home"); render();
+  }
+  function authError(e, fallback) {
+    const m = String((e && e.message) || e);
+    if (m === "noAccess") return t("noAccess");
+    if (/bad_code/.test(m)) return t("badCode");
+    if (/invalid login|credentials/i.test(m)) return t(fallback || "badLogin");
+    if (/fetch|network|failed to/i.test(m)) return t("netErr");
+    return m;
+  }
+
   /* ================= Router ================= */
   let unlocked = sessionStorage.getItem(UNLOCK_KEY) === "1";
   function route() { return (location.hash.replace(/^#\/?/, "") || "home").split("/"); }
@@ -245,30 +436,54 @@
     const app = document.getElementById("app");
     const tabs = document.getElementById("tabs");
     closeSheet();
-    if (S.settings.pin && !unlocked) { tabs.hidden = true; app.innerHTML = viewLock(); bindLock(); return; }
-    if (!S.settings.groupName) { tabs.hidden = true; app.innerHTML = viewWelcome(); bindWelcome(); return; }
+    const bare = (html) => { tabs.hidden = true; document.body.classList.remove("has-side"); app.innerHTML = `<div class="page">${html}</div>`; window.scrollTo(0, 0); };
+    if (S.settings.pin && !unlocked) { bare(viewLock()); bindLock(); return; }
     const [r, a] = route();
+    if (C.role === "member") { bare(viewMe()); countUp(); return; }
+    if (!S.settings.groupName) {
+      if (r === "auth" && sb) { bare(viewAuth(a)); bindAuth(a); return; }
+      bare(viewWelcome()); bindWelcome(); return;
+    }
     const views = {
       home: viewHome, members: viewMembers, member: () => viewMember(a), meetings: viewMeetings,
       meeting: () => viewMeetingForm(a), loans: viewLoans, loan: () => viewLoan(a), more: viewMore,
       social: viewSocial, fines: viewFines, shareout: viewShareout, settings: viewSettings
     };
     const v = views[r] || viewHome;
-    app.innerHTML = v();
+    app.innerHTML = `<div class="page">${v()}</div>`;
     renderTabs(r);
     window.scrollTo(0, 0);
     if (r === "meeting") bindMeeting(a);
     if (r === "members") bindSearch();
     if (r === "settings") bindSettings();
+    countUp();
   }
+
+  // Smoothly count big figures up from zero
+  function countUp() {
+    document.querySelectorAll("[data-count]").forEach((el) => {
+      const target = Number(el.dataset.count); if (!isFinite(target) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const t0 = performance.now(), dur = 900;
+      const step = (now) => {
+        const p = Math.min(1, (now - t0) / dur); const e = 1 - Math.pow(1 - p, 4);
+        el.textContent = Math.round(target * e).toLocaleString("en-US");
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  const bigMoney = (n) => `<small>TSh</small><span data-count="${Math.round(n)}">${Math.round(n).toLocaleString("en-US")}</span>`;
 
   function renderTabs(r) {
     const tabs = document.getElementById("tabs");
     const map = { home: "home", members: "members", member: "members", meetings: "meetings", meeting: "meetings", loans: "loans", loan: "loans" };
     const cur = map[r] || "more";
     const items = [["home", "home"], ["members", "users"], ["meetings", "cal"], ["loans", "coins"], ["more", "grid"]];
-    tabs.innerHTML = items.map(([k, i]) => `<a href="#/${k}" class="${cur === k ? "on" : ""}">${ic(i)}<span>${t(k)}</span></a>`).join("");
+    tabs.innerHTML = `<a class="brand" href="#/home">${logoMark}<span>Kikoba<small>${esc(S.settings.groupName)}</small></span></a>` +
+      items.map(([k, i]) => `<a href="#/${k}" class="${cur === k ? "on" : ""}">${ic(i)}<span>${t(k)}</span></a>`).join("") +
+      `<div class="side-foot">${isAdmin() ? t("signedInAs", { x: prettyPhone(C.phone) }) : t("localOnly")}</div>`;
     tabs.hidden = false;
+    document.body.classList.add("has-side");
   }
 
   const topbar = (title, back, right = "") =>
@@ -276,10 +491,11 @@
   const empty = (msg, icon = "heart") => `<div class="empty">${ic(icon)}<div>${esc(msg)}</div></div>`;
 
   /* ================= Welcome & Lock ================= */
-  const logo = `<svg class="logo" viewBox="0 0 120 120"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c7e2fa"/><stop offset="1" stop-color="#fcc8dc"/></linearGradient></defs><circle cx="60" cy="60" r="56" fill="url(#lg)"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#f08bb3" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#d4447f"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#3a86c8" stroke-width="5" stroke-linecap="round"/></svg>`;
+  const logo = `<svg class="logo" viewBox="0 0 120 120"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c7e2fa"/><stop offset="1" stop-color="#fcc8dc"/></linearGradient></defs><rect width="120" height="120" rx="32" fill="url(#lg)"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#f08bb3" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#d4447f"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#3a86c8" stroke-width="5" stroke-linecap="round"/></svg>`;
 
+  const logoMark = `<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cfe0f6"/><stop offset="1" stop-color="#f5ccdc"/></linearGradient></defs><rect width="120" height="120" rx="32" fill="url(#lg2)"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#e692b3" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#c45a85"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#3f74bd" stroke-width="5" stroke-linecap="round"/></svg>`;
   function langSwitch() {
-    return `<div class="lang-switch">${["sw", "en"].map((l) => `<button data-lang="${l}" class="${S.settings.lang === l ? "on" : ""}">${l === "sw" ? "Kiswahili" : "English"}</button>`).join("")}</div>`;
+    return `<div class="lang-switch">${["sw", "en"].map((l) => `<button data-lang="${l}" class="${S.settings.lang === l ? "on" : ""}">${l.toUpperCase()}</button>`).join("")}</div>`;
   }
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-lang]");
@@ -288,7 +504,17 @@
 
   function viewWelcome() {
     const s = S.settings;
-    return `<div class="welcome">${logo}<div style="margin-bottom:16px">${langSwitch()}</div>
+    const choice = (h, i, title, sub, pink) => `<button data-go="${h}"><span class="avatar ${pink ? "" : "b"}">${ic(i)}</span><span><b>${title}</b><small>${sub}</small></span>${ic("chev")}</button>`;
+    if (sb) return `<div class="welcome">${logo}<div style="margin-bottom:18px">${langSwitch()}</div>
+      <h1>${t("welcome")}</h1><p>${t("welcomeText")}</p>
+      <div class="choice">
+        ${choice("auth/join", "heart", t("iAmMember"), t("memberSub"), true)}
+        ${choice("auth/login", "book", t("iAmAdmin"), t("adminSub"))}
+        ${choice("auth/new", "spark", t("newGroup"), t("newGroupSub"), true)}
+      </div>
+      <div class="or">${t("or") || "·"}</div>
+      <button class="btn ghost block" id="demo">${t("demo")}</button></div>`;
+    return `<div class="welcome">${logo}<div style="margin-bottom:18px">${langSwitch()}</div>
       <h1>${t("welcome")}</h1><p>${t("welcomeText")}</p>
       <form id="wf" class="card">
         <div class="field"><label>${t("groupName")}</label><input type="text" name="groupName" required placeholder="Wanawake Imara"></div>
@@ -300,13 +526,74 @@
       </form>
       <button class="btn ghost block" id="demo">${t("demo")}</button></div>`;
   }
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+
+  function viewAuth(mode) {
+    const s = S.settings;
+    const phone = `<div class="field"><label>${t(mode === "new" ? "yourPhone" : "phone")}</label><input type="tel" name="phone" required placeholder="07xx xxx xxx" autocomplete="username"></div>`;
+    const pinF = (name, label) => `<div class="field"><label>${label}</label><input type="password" name="${name}" inputmode="numeric" maxlength="6" required autocomplete="${name === "pin" && mode === "login" ? "current-password" : "new-password"}"></div>`;
+    let body = "", title = "", foot = "";
+    if (mode === "join") {
+      title = t("iAmMember");
+      body = phone + `<div class="field"><label>${t("joinCode")}</label><input type="text" name="code" inputmode="numeric" maxlength="6" required></div>` + `<div class="grid2">${pinF("pin", t("pinNew"))}${pinF("pin2", t("pinAgain"))}</div>`;
+      foot = `<a href="#/auth/login" class="muted" style="font-weight:600;font-size:14px">${t("haveAccount")}</a>`;
+    } else if (mode === "new") {
+      title = t("newGroup");
+      body = `<div class="field"><label>${t("groupName")}</label><input type="text" name="groupName" required placeholder="Wanawake Imara"></div>
+        <div class="grid2"><div class="field"><label>${t("sharePrice")}</label><input type="number" name="sharePrice" value="${s.sharePrice}" min="0"></div>
+        <div class="field"><label>${t("socialFee")}</label><input type="number" name="socialFee" value="${s.socialFee}" min="0"></div></div>` +
+        phone + `<div class="grid2">${pinF("pin", t("pinNew"))}${pinF("pin2", t("pinAgain"))}</div>`;
+    } else {
+      title = t("login");
+      body = phone + pinF("pin", t("pin6"));
+      foot = `<a href="#/auth/join" class="muted" style="font-weight:600;font-size:14px">${t("firstTime")}</a>`;
+    }
+    return `<div class="topbar"><a class="icon-btn" href="#/home" aria-label="back">${ic("back")}</a><h1></h1>${langSwitch()}</div>
+      <div class="welcome" style="padding-top:0">${logo}<h1 style="font-size:26px;margin-bottom:22px">${title}</h1>
+      <form id="af" class="card" novalidate>${body}<div class="err" id="aerr"></div>
+      <button class="btn block" type="submit">${mode === "join" ? t("register") : mode === "new" ? t("start") : t("login")}</button></form>
+      <div style="text-align:center">${foot}</div></div>`;
+  }
+  function bindAuth(mode) {
+    const f = document.getElementById("af"); const err = document.getElementById("aerr");
+    f.onsubmit = async (e) => {
+      e.preventDefault(); err.textContent = "";
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+      const d = new FormData(f); const phone = d.get("phone"); const pin = String(d.get("pin") || "");
+      if (!/^\d{6}$/.test(pin)) { err.textContent = t("pinShort"); return; }
+      if (d.get("pin2") != null && d.get("pin2") !== pin) { err.textContent = t("pinMismatch"); return; }
+      const btn = f.querySelector("button[type=submit]"); const label = btn.textContent; btn.disabled = true; btn.textContent = t("wait");
+      try {
+        if (mode === "new") {
+          S.settings.groupName = String(d.get("groupName")).trim(); S.settings.sharePrice = num(d.get("sharePrice")); S.settings.socialFee = num(d.get("socialFee"));
+          await goOnline(phone, pin); save(true);
+        } else if (mode === "join") {
+          await signUpOrIn(phone, pin);
+          const { error } = await sb.rpc("claim_member", { p_phone: normPhone(phone), p_code: String(d.get("code")).trim() });
+          if (error) { await sb.auth.signOut(); throw error; }
+          const { data } = await sb.auth.getUser(); await resolveAccess(data.user);
+        } else {
+          const user = await signIn(phone, pin); await resolveAccess(user);
+        }
+        unlocked = true; sessionStorage.setItem(UNLOCK_KEY, "1");
+        go(C.role === "member" ? "me" : "home"); render();
+      } catch (ex) {
+        if (mode === "new") S.settings.groupName = "";
+        err.textContent = authError(ex, mode === "join" ? "badCode" : "badLogin");
+        btn.disabled = false; btn.textContent = label;
+      }
+    };
+  }
+
   function bindWelcome() {
+    const demo = document.getElementById("demo");
+    if (demo) demo.onclick = () => { S = demoData(S.settings.lang); save(); go("home"); render(); };
+    if (!document.getElementById("wf")) return;
     document.getElementById("wf").onsubmit = (e) => {
       e.preventDefault(); const f = new FormData(e.target);
       S.settings.groupName = f.get("groupName").trim(); S.settings.sharePrice = num(f.get("sharePrice")); S.settings.socialFee = num(f.get("socialFee"));
       save(); go("home"); render();
     };
-    document.getElementById("demo").onclick = () => { S = demoData(S.settings.lang); save(); go("home"); render(); };
   }
 
   function viewLock() {
@@ -334,11 +621,10 @@
     const active = S.members.filter((m) => m.active !== false).length;
     const recent = [...S.meetings].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
     return `
-      <div class="topbar"><h1 style="font-size:20px" class="muted">${t("home")}</h1>${langSwitch()}</div>
+      <div class="topbar"><div class="greet"><small>${fdate(today())}</small><b>${esc(S.settings.groupName)}</b></div>${langSwitch()}</div>
       <div class="hero">
-        <div class="eyebrow">${t("cashBox")}</div>
-        <div class="group">${esc(S.settings.groupName)}</div>
-        <div class="big">${money(T.cash)}</div>
+        <div class="head"><div class="eyebrow">${t("cashBox")}</div>${syncPill()}</div>
+        <div class="big">${bigMoney(T.cash)}</div>
         <div class="split">
           <div><small>${t("loanFund")}</small><b>${money(T.loanFund)}</b></div>
           <div><small>${t("socialFund")}</small><b>${money(T.socialFund)}</b></div>
@@ -349,7 +635,7 @@
         <a href="#" data-act="addMember"><span>${ic("plus")}</span>${t("addMember")}</a>
         <a href="#" data-act="newLoan"><span>${ic("coins")}</span>${t("newLoan")}</a>
       </div>
-      <div class="stats" style="margin-top:14px">
+      <div class="stats">
         <div class="stat"><div class="ic">${ic("users")}</div><small>${t("activeMembers")}</small><b>${active}</b></div>
         <div class="stat p"><div class="ic">${ic("piggy")}</div><small>${t("sharesBought")}</small><b>${T.sharesN}</b></div>
         <div class="stat p"><div class="ic">${ic("coins")}</div><small>${t("loansOut")}</small><b>${money(T.outstanding)}</b></div>
@@ -415,8 +701,20 @@
       ${fines.length ? `<div class="list">${fines.map(fineRow).join("")}</div>` : empty(t("noFines"), "heart")}
       <div class="section-title"><h2>${t("contributions")}</h2></div>
       ${history.length ? `<div class="list">${history.map((mt) => { const e = mt.entries[id]; return `<a class="row" href="#/meeting/${mt.id}"><div class="main"><div class="title">${fdate(mt.date)}</div><div class="meta">${t(e.att === "p" ? "present" : e.att === "l" ? "late" : "absent")}</div></div><div class="end">${e.shares || 0} ${t("sharesShort")}<small>${e.social ? t("social") + " ✓" : ""}</small></div></a>`; }).join("")}</div>` : empty(t("noMeetings"), "cal")}
-      <div class="kv"><span>${t("kin")}</span><b>${esc(m.kin || "-")}</b></div>
-      <div class="kv"><span>${t("joined")}</span><b>${fdate(m.joined)}</b></div>`;
+      ${loginCard(m)}
+      <div class="card"><div class="kv"><span>${t("kin")}</span><b>${esc(m.kin || "-")}</b></div>
+      <div class="kv"><span>${t("joined")}</span><b>${fdate(m.joined)}</b></div></div>`;
+  }
+  function loginCard(m) {
+    if (!isAdmin()) return "";
+    if (!normPhone(m.phone)) return `<div class="section-title"><h2>${t("inviteTitle")}</h2></div><div class="note">${t("needPhone")}</div>`;
+    const had = !!m.code; const code = ensureCode(m);
+    if (!had) setTimeout(schedulePush, 0);
+    return `<div class="section-title"><h2>${t("inviteTitle")}</h2></div>
+      <div class="card blue"><p class="muted" style="margin:0;font-size:14px">${t("inviteText", { x: esc(m.name.split(" ")[0]) })}</p>
+      <div class="code">${code}</div>
+      <div class="btn-row"><button class="btn blue" data-act="waInvite" data-id="${m.id}">${ic("wa")}${t("sendInvite")}</button>
+      ${m.role && m.role !== "member" ? `<button class="btn ghost" data-act="makeAdmin" data-id="${m.id}">${ic("key")}${t("makeAdmin")}</button>` : ""}</div></div>`;
   }
 
   function memberForm(m) {
@@ -604,7 +902,7 @@
       <div class="hero">
         <div class="eyebrow">${t("loanFor")}</div>
         <div class="group"><a href="#/member/${l.memberId}" style="color:inherit;text-decoration:none">${esc(mname(l.memberId))}</a></div>
-        <div class="big">${money(loanBal(l))}</div><div class="sub">${t("balance")} · ${statusPill(s)}</div>
+        <div class="big">${bigMoney(loanBal(l))}</div><div class="sub">${t("balance")} · ${statusPill(s)}</div>
         <div class="progress" style="background:rgba(255,255,255,.7)"><i style="width:${Math.min(100, (paid / due) * 100).toFixed(0)}%"></i></div>
       </div>
       <div class="card">
@@ -688,7 +986,7 @@
   function viewSocial() {
     const T = totals(); const list = [...S.payouts].sort((a, b) => b.date.localeCompare(a.date));
     return topbar(t("payouts"), "more") + `
-      <div class="hero"><div class="eyebrow">${t("balance")}</div><div class="big">${money(T.socialFund)}</div>
+      <div class="hero"><div class="eyebrow">${t("balance")}</div><div class="big">${bigMoney(T.socialFund)}</div>
         <div class="split"><div><small>${t("collected")}</small><b>${money(T.socialIn)}</b></div><div><small>${t("paid")}</small><b>${money(T.payouts)}</b></div></div></div>
       <button class="btn block" data-act="addPayout" style="margin-bottom:16px">${ic("heart")}${t("addPayout")}</button>
       ${list.length ? `<div class="list">${list.map((p) => `<div class="row"><div class="avatar">${esc(initials(mname(p.memberId)))}</div><div class="main"><div class="title">${esc(mname(p.memberId))}</div><div class="meta">${t("p_" + p.reason)} · ${fdate(p.date)}</div></div><div class="end">${money(p.amount)}</div><button class="icon-btn" style="width:36px;height:36px;box-shadow:none" data-act="delPayout" data-id="${p.id}" aria-label="delete">×</button></div>`).join("")}</div>` : empty(t("noPayouts"))}`;
@@ -741,7 +1039,7 @@
     const rows = S.members.map((m) => { const sh = memberShares(m.id); const debt = memberLoanBal(m.id) + memberUnpaidFines(m.id); return { m, sh, debt, gross: sh.n * perShare }; })
       .filter((r) => r.sh.n > 0).sort((a, b) => b.gross - a.gross);
     return topbar(t("shareout"), "more") + `
-      <div class="hero"><div class="eyebrow">${t("distributable")}</div><div class="big">${money(pot)}</div>
+      <div class="hero"><div class="eyebrow">${t("distributable")}</div><div class="big">${bigMoney(pot)}</div>
         <div class="split"><div><small>${t("perShare")}</small><b>${money(perShare)}</b></div><div><small>${t("profit")}</small><b>${money(pot - T.sharesV)}</b></div></div></div>
       <div class="card">
         <div class="kv"><span>${t("totalSharesN")}</span><b>${T.sharesN} · ${money(T.sharesV)}</b></div>
@@ -784,12 +1082,40 @@
         </div>
         <button class="btn block" type="submit" style="margin-bottom:14px">${t("save")}</button>
       </form>
+      ${onlineCard()}
       <div class="card pink"><h3 style="margin-bottom:8px">${t("backup")}</h3><p class="muted" style="margin:0 0 14px;font-size:14px">${t("backupText")}</p>
         <div class="btn-row"><button class="btn blue" id="exp">${ic("dl")}${t("exportB")}</button>
         <label class="btn ghost">${ic("ul")}${t("importB")}<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>
       <button class="btn danger block" id="reset">${t("reset")}</button>`;
   }
+  function onlineCard() {
+    const head = `<h3>${ic("cloud").replace("<svg", '<svg style="width:18px;height:18px;vertical-align:-3px;margin-right:4px"')}${t("onlineCard")}</h3>`;
+    if (!sb) return `<div class="card blue">${head}<p class="muted" style="margin:0;font-size:14px">${t("notConfigured")}</p></div>`;
+    if (isAdmin()) return `<div class="card blue">${head}
+      <div class="kv"><span>${t("signedInAs", { x: "" }).trim()}</span><b>${prettyPhone(C.phone)}</b></div>
+      <div class="kv"><span>${t("status")}</span><b>${syncPill()}</b></div>
+      <button class="btn ghost block mt" data-act="logout">${ic("out")}${t("logout")}</button></div>`;
+    return `<form class="card blue" id="of" novalidate>${head}<p class="muted" style="margin:0 0 14px;font-size:14px">${t("goOnlineText")}</p>
+      <div class="field"><label>${t("yourPhone")}</label><input type="tel" name="phone" required placeholder="07xx xxx xxx"></div>
+      <div class="grid2"><div class="field"><label>${t("pinNew")}</label><input type="password" name="pin" inputmode="numeric" maxlength="6" required></div>
+      <div class="field"><label>${t("pinAgain")}</label><input type="password" name="pin2" inputmode="numeric" maxlength="6" required></div></div>
+      <div class="err" id="oerr"></div><button class="btn blue block" type="submit">${ic("cloud")}${t("goOnline")}</button></form>`;
+  }
+  function bindOnline() {
+    const f = document.getElementById("of"); if (!f) return;
+    f.onsubmit = async (e) => {
+      e.preventDefault(); const err = document.getElementById("oerr"); err.textContent = "";
+      const d = new FormData(f); const pin = String(d.get("pin"));
+      if (!normPhone(d.get("phone"))) { f.reportValidity(); return; }
+      if (!/^\d{6}$/.test(pin)) { err.textContent = t("pinShort"); return; }
+      if (pin !== d.get("pin2")) { err.textContent = t("pinMismatch"); return; }
+      const btn = f.querySelector("button"); btn.disabled = true;
+      try { await goOnline(d.get("phone"), pin); toast(t("synced")); render(); }
+      catch (ex) { err.textContent = authError(ex); btn.disabled = false; }
+    };
+  }
   function bindSettings() {
+    bindOnline();
     document.getElementById("sf").onsubmit = (e) => {
       e.preventDefault(); const f = new FormData(e.target); const s = S.settings;
       ["sharePrice", "maxShares", "socialFee", "loanMultiple", "interestRate", "fineLate", "fineAbsent", "fineLateRepay"].forEach((k) => (s[k] = num(f.get(k))));
@@ -815,7 +1141,44 @@
       };
       r.readAsText(file);
     };
-    document.getElementById("reset").onclick = () => { if (confirm(t("confirmReset"))) { const lang = S.settings.lang; S = blank(); S.settings.lang = lang; save(); go("home"); render(); } };
+    document.getElementById("reset").onclick = () => { if (isAdmin()) { if (confirm(t("confirmLogout"))) logout(); return; } if (confirm(t("confirmReset"))) { const lang = S.settings.lang; S = blank(); S.settings.lang = lang; save(); go("home"); render(); } };
+  }
+
+  /* ================= Member's own view ================= */
+  function viewMe() {
+    const D = C.statement;
+    const top = `<div class="topbar"><div class="greet"><small>${t("myKikoba")}</small><b>${D ? esc(t("hello", { x: D.name.split(" ")[0] })) : t("myKikoba")}</b></div>${langSwitch()}<button class="icon-btn" data-act="logout" aria-label="logout">${ic("out")}</button></div>`;
+    if (!D) return top + empty(t("noStatement"), "heart");
+    const att = (a) => t(a === "p" ? "present" : a === "l" ? "late" : "absent");
+    return top + `
+      <div class="hero">
+        <div class="eyebrow">${t("savings")} · ${esc(D.groupName)}</div>
+        <div class="big">${bigMoney(D.savings)}</div>
+        <div class="sub">${t("ofShares", { n: D.shares })}</div>
+        <div class="split">
+          <div><small>${t("expectedPayout")}</small><b>${money(D.payout)}</b></div>
+          <div><small>${t("loansOut")}</small><b>${money(D.loanBal)}</b></div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat p"><div class="ic">${ic("heart")}</div><small>${t("social")}</small><b>${money(D.social)}</b></div>
+        <div class="stat"><div class="ic">${ic("coins")}</div><small>${t("myLimit")}</small><b>${money(D.limit)}</b></div>
+        <div class="stat p"><div class="ic">${ic("alert")}</div><small>${t("unpaidFines")}</small><b>${money(D.unpaidFines)}</b></div>
+        <div class="stat"><div class="ic">${ic("pie")}</div><small>${t("perShare")}</small><b>${money(D.group.perShare)}</b></div>
+      </div>
+      <div class="section-title"><h2>${t("loans")}</h2></div>
+      ${D.loans.length ? `<div class="list">${D.loans.map((l) => `<div class="row"><div class="avatar">${ic("coins")}</div><div class="main"><div class="title">${money(l.amount)}</div><div class="meta">${fdate(l.date)} · ${t("due")} ${fdate(l.due)}</div><div class="progress"><i style="width:${Math.min(100, (l.paid / l.total) * 100).toFixed(0)}%"></i></div></div><div class="end">${statusPill(l.status)}<small>${money(l.bal)}</small></div></div>`).join("")}</div>` : empty(t("noLoans"), "coins")}
+      <div class="section-title"><h2>${t("contributions")}</h2></div>
+      ${D.history.length ? `<div class="list">${D.history.map((h) => `<div class="row"><div class="avatar b">${ic("cal")}</div><div class="main"><div class="title">${fdate(h.date)}</div><div class="meta">${att(h.att)}</div></div><div class="end">${t("ofShares", { n: h.shares })}<small>${h.social ? t("social") + " ✓" : ""}</small></div></div>`).join("")}</div>` : empty(t("noMeetings"), "cal")}
+      ${D.fines.length ? `<div class="section-title"><h2>${t("fines")}</h2></div><div class="list">${D.fines.map((f) => `<div class="row"><div class="main"><div class="title">${t("f_" + f.reason)}</div><div class="meta">${fdate(f.date)}</div></div><div class="end">${money(f.amount)}<small>${f.paid ? `<span class="ok-t">${t("paid")}</span>` : t("unpaid")}</small></div></div>`).join("")}</div>` : ""}
+      <div class="section-title"><h2>${t("group")}</h2></div>
+      <div class="card">
+        <div class="kv"><span>${t("cashBox")}</span><b>${money(D.group.cash)}</b></div>
+        <div class="kv"><span>${t("loanFund")}</span><b>${money(D.group.loanFund)}</b></div>
+        <div class="kv"><span>${t("socialFund")}</span><b>${money(D.group.socialFund)}</b></div>
+        <div class="kv"><span>${t("activeMembers")}</span><b>${D.group.members}</b></div>
+      </div>
+      <p class="muted" style="text-align:center;font-size:12.5px">${t("updatedAt", { x: fdate(D.updated.slice(0, 10)) })}</p>`;
   }
 
   /* ================= Sheet ================= */
@@ -855,7 +1218,18 @@
       unpayFine: () => { S.fines.find((f) => f.id === id).paid = false; save(); render(); },
       waMember: () => wa(memberStatementText(member(id))),
       waMeeting: () => wa(meetingText(S.meetings.find((m) => m.id === id))),
-      waShareout: () => wa(shareoutText())
+      waShareout: () => wa(shareoutText()),
+      waInvite: () => {
+        const m = member(id); const url = location.origin + location.pathname;
+        const msg = t("inviteMsg", { g: S.settings.groupName, u: url, p: prettyPhone(m.phone), c: ensureCode(m) });
+        const p = normPhone(m.phone);
+        window.open(`https://wa.me/${p}?text=` + encodeURIComponent(msg), "_blank");
+      },
+      makeAdmin: async () => {
+        const { data, error } = await sb.rpc("make_admin", { gid: C.groupId, p_phone: normPhone(member(id).phone) });
+        toast(error ? authError(error) : data > 0 ? t("adminDone") : t("adminWait"));
+      },
+      logout: () => { if (confirm(t("confirmLogout"))) logout(); }
     };
     if (acts[el.dataset.act]) acts[el.dataset.act]();
   });
@@ -899,4 +1273,19 @@
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   }
   render();
+  // Refresh from the shared database in the background
+  (async function refresh() {
+    if (!sb || !C.role) return;
+    try {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) {
+        if (C.dirty) { setSync("off"); return; }
+        const lang = S.settings.lang; C = {}; saveC(); S = blank(); S.settings.lang = lang; save(true); render(); return;
+      }
+      if (C.role === "member") { await pullStatement(); render(); }
+      else if (C.dirty) await push();
+      else { const v = C.version; await pullGroup(); if (C.version !== v) render(); }
+    } catch (e) { setSync(C.dirty ? "off" : syncState); }
+  })();
+  window.addEventListener("online", () => { if (C.dirty) push(); });
 })();
