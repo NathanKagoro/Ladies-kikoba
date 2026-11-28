@@ -381,3 +381,4 @@ textarea { min-height: 80px; resize: vertical; }
 .quick a, .quick a.primary { background: var(--white); color: var(--blue-d); min-height: 92px; }
 .quick a span, .quick a.primary span { background: var(--pink-d); color: var(--white); border-radius: 50%; }
 .stat .ic { background: var(--pink-l); color: var(--pink-d); }
+.avatar, .avatar.b { background: var(--blue-l); color: var(--blue-d); }
