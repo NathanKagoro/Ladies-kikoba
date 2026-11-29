@@ -382,3 +382,88 @@ textarea { min-height: 80px; resize: vertical; }
 .quick a span, .quick a.primary span { background: var(--pink-d); color: var(--white); border-radius: 50%; }
 .stat .ic { background: var(--pink-l); color: var(--pink-d); }
 .avatar, .avatar.b { background: var(--blue-l); color: var(--blue-d); }
+
+/* ================= Kikoba v2 components ================= */
+.nomargin { margin: 0 !important; }
+.small { font-size: 13px; }
+.center, .center-link { text-align: center; }
+.center-link a { font-weight: 700; font-size: 14px; text-decoration: none; }
+.welcome h1 em.pk, .pk-em { font-style: normal; color: var(--pink-d); }
+.chev { width: 18px; height: 18px; color: var(--text-3); flex: none; }
+.icon-btn.sm { width: 32px; height: 32px; border-radius: 10px; font-size: 18px; }
+.hero .icon-btn.ghosty { background: rgba(255, 255, 255, 0.16); border-color: transparent; color: var(--white); }
+.stats.two { grid-template-columns: 1fr 1fr !important; }
+.row .end .bad-t { color: var(--pink-d); }
+.dblock b { font-size: 14px; letter-spacing: 0.02em; }
+
+/* Loan type switch */
+.seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--pink-l); padding: 4px; border-radius: 12px; margin-bottom: 14px; }
+.seg2 button { border: 0; background: transparent; padding: 9px; border-radius: 9px; font-weight: 700; color: var(--text-2); cursor: pointer; }
+.seg2 button.on { background: var(--white); color: var(--pink-d); box-shadow: 0 1px 3px rgba(31, 58, 95, 0.12); }
+.sheet .chip { margin-bottom: 14px; }
+.sheet .chip input[type=checkbox] { display: inline; accent-color: var(--pink-d); }
+
+/* Monthly form */
+.mrow .mtotal { font-weight: 800; color: var(--pink-d); font-size: 14px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 8px; }
+.chips button { border: 1px solid var(--line-2); background: var(--white); border-radius: 999px; padding: 5px 11px; font-weight: 700; font-size: 12.5px; color: var(--text-2); cursor: pointer; }
+.chips button.on { background: var(--pink-d); border-color: var(--pink-d); color: var(--white); }
+
+/* Getting started */
+.setup .step { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); text-decoration: none; color: var(--blue-d); font-weight: 700; }
+.setup .step:first-of-type { border-top: 0; }
+.setup .step > span { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--pink-l); color: var(--pink-d); font-size: 12.5px; font-weight: 800; flex: none; }
+.setup .step > span svg { width: 15px; height: 15px; }
+.setup .step.done { color: var(--text-3); text-decoration: line-through; }
+.setup .step.done > span { background: var(--blue-l); color: var(--blue-d); }
+.setup .step > svg { width: 16px; height: 16px; margin-left: auto; color: var(--text-3); }
+
+/* ================= Report ================= */
+.report { background: var(--white); border-radius: 20px; box-shadow: var(--shadow); padding: 22px; overflow: hidden; }
+.rp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; background: var(--pink-d); color: var(--white); margin: -22px -22px 18px; padding: 22px; }
+.rp-head h1 { color: var(--white); font-size: 26px; }
+.rp-head h1 em { font-style: normal; color: var(--blue-d); }
+.rp-kicker { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.85; }
+.rp-date { text-align: right; }
+.rp-date b { display: block; font-size: 16px; }
+.rp-date span { font-size: 12px; opacity: 0.85; }
+.rp-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 8px; }
+.rp-tiles div { background: var(--pink-l); border-radius: 12px; padding: 10px 12px; }
+.rp-tiles small { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pink-d); }
+.rp-tiles b { font-size: 15px; }
+.report h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--pink-d); margin: 22px 0 8px; }
+.rp-scroll { overflow-x: auto; margin: 0 -4px; }
+.report table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.report th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--white); background: var(--blue-d); padding: 8px 8px; white-space: nowrap; }
+.report th:first-child { border-radius: 8px 0 0 8px; } .report th:last-child { border-radius: 0 8px 8px 0; }
+.report td { padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.report td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.report td.nm { font-weight: 700; }
+.report td.b, .report tr.b td { font-weight: 800; }
+.report td.pk, .report tr.pk td { color: var(--pink-d); }
+.report tbody tr:nth-child(even) td { background: rgba(251, 230, 238, 0.4); }
+.report tfoot td { font-weight: 800; border-top: 2px solid var(--blue-d); border-bottom: 0; }
+.rp-funds td:first-child { font-weight: 600; }
+.rp-funds { max-width: 520px; }
+.rp-foot { margin-top: 22px; font-size: 11px; color: var(--text-3); text-align: right; }
+@media (min-width: 980px) { .rp-tiles { grid-template-columns: repeat(4, 1fr); } }
+
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  body { background: var(--white) !important; }
+  .tabs, .no-print, .toast, #sheet-root { display: none !important; }
+  body.has-side #app, #app { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  .page > * { animation: none !important; }
+  .report { box-shadow: none; border-radius: 0; padding: 0; }
+  .rp-head { margin: 0 0 14px; border-radius: 14px; }
+  .rp-tiles { grid-template-columns: repeat(4, 1fr); }
+  .rp-scroll { overflow: visible; }
+  .report table { font-size: 10.5px; }
+  .report h2 { break-after: avoid; }
+  .report tr { break-inside: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+.hero .split b, .stat b, .rp-tiles b { white-space: nowrap; }
+.hero .split b { font-size: 15px; }
+.stats.two .stat b, .rp-tiles b { font-size: 16px; }
+@media (max-width: 380px) { .hero .split b { font-size: 13.5px; } }

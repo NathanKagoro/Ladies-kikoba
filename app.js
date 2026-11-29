@@ -1,163 +1,10 @@
-/* Kikoba: savings group manager. All data lives in this browser (localStorage). */
+/* Ladies Kikoba: contributions, loans, Jamii and month-end reports.
+   Data lives in this browser and, when Supabase is configured, in the group's private database. */
 (function () {
   "use strict";
 
-  const KEY = "kikoba.v1";
+  const KEY = "kikoba.v2";
   const UNLOCK_KEY = "kikoba.unlocked";
-
-  /* ================= Translations ================= */
-  const I18N = {
-    en: {
-      home: "Home", members: "Members", meetings: "Meetings", loans: "Loans", more: "More",
-      cashBox: "Cash in the box", loanFund: "Loan fund", socialFund: "Social fund",
-      sharesBought: "Shares bought", loansOut: "Loans outstanding", unpaidFines: "Unpaid fines",
-      activeMembers: "Members", startMeeting: "Start meeting", addMember: "Add member", newLoan: "New loan",
-      recent: "Recent meetings", seeAll: "See all", noMeetings: "No meetings yet. Start the first one when the group sits.",
-      noMembers: "No members yet. Add the women in your group to begin.", noLoans: "No loans given yet.",
-      name: "Full name", phone: "Phone", role: "Role", kin: "Next of kin", joined: "Joined",
-      save: "Save", cancel: "Cancel", del: "Delete", edit: "Edit", close: "Close",
-      r_member: "Member", r_chair: "Chairperson", r_secretary: "Secretary", r_treasurer: "Treasurer", r_keyholder: "Key holder",
-      present: "Present", late: "Late", absent: "Absent",
-      shares: "Shares", social: "Social fund", repay: "Loan repayment", balance: "Balance",
-      meetingDate: "Meeting date", notes: "Notes", saveMeeting: "Save meeting", newMeeting: "New meeting", editMeeting: "Edit meeting",
-      attendance: "Attendance", collected: "Collected", amount: "Amount", months: "Months",
-      interest: "Interest (% per month)", guarantors: "Guarantors", purpose: "Purpose",
-      issueLoan: "Issue loan", maxLoan: "Her limit: {x}", totalDue: "Total to repay", monthly: "Per month",
-      paid: "Paid", due: "Due", overdue: "Overdue", activeL: "Active", cleared: "Cleared",
-      recordRepayment: "Record repayment", repayments: "Repayments", noRepayments: "No repayments yet.",
-      fines: "Fines", addFine: "Add fine", reason: "Reason", markPaid: "Mark paid", unpaid: "Unpaid",
-      f_late: "Late arrival", f_absent: "Absence", f_lateRepay: "Late repayment", f_other: "Other",
-      noFines: "No fines. A well behaved group!",
-      payouts: "Social fund", addPayout: "Record payout", noPayouts: "No payouts from the social fund yet.",
-      p_illness: "Illness", p_funeral: "Funeral", p_birth: "New baby", p_wedding: "Wedding", p_other: "Other",
-      shareout: "Share-out", settings: "Settings", backup: "Backup",
-      groupName: "Group name", sharePrice: "Share price (TSh)", maxShares: "Max shares per meeting",
-      socialFee: "Social fund per meeting (TSh)", loanMultiple: "Loan limit (times her savings)",
-      cycleStart: "Cycle started", language: "Language",
-      pin: "PIN lock", pinHint: "4 digits. Leave empty for no lock.",
-      fineLateAmt: "Fine for lateness (TSh)", fineAbsentAmt: "Fine for absence (TSh)", fineRepayAmt: "Fine for late repayment (TSh)",
-      rules: "Group rules", exportB: "Download backup", importB: "Restore backup", reset: "Erase all data",
-      backupText: "Data is kept only on this phone. Download a backup after each meeting and keep it safe, for example on WhatsApp or Google Drive.",
-      confirmReset: "Erase everything on this phone? This cannot be undone.",
-      confirmDelete: "Delete this? This cannot be undone.",
-      perShare: "Value per share", distributable: "Total to share", profit: "Profit earned",
-      interestEarned: "Interest earned", finesPaid: "Fines collected", payout: "Gets",
-      lessLoan: "less loan {x}", shareWA: "Send on WhatsApp", statement: "Statement",
-      welcome: "Karibu", welcomeText: "Savings, loans and share-out for your kikoba, in one place.",
-      start: "Create our kikoba", demo: "Try with sample data",
-      enterPin: "Enter PIN", wrongPin: "Wrong PIN", search: "Search members",
-      inactive: "Left group", stillActive: "Still in group", savings: "Savings",
-      loanTooBig: "Above her limit of {x}", lowCash: "The loan fund only has {x}",
-      outstandingWarn: "Loans still outstanding: {x}. Each borrower's balance is taken from her payout.",
-      autoFines: "Fines for late and absent members are added automatically.",
-      saved: "Saved", deletedT: "Deleted", restored: "Backup restored", badFile: "That file is not a kikoba backup",
-      total: "Total", date: "Date", member: "Member", meeting: "Meeting",
-      openLoan: "Open loan", noOpen: "No open loan", contributions: "Contributions",
-      ofShares: "{n} shares", sharesShort: "sh",
-      shareoutNote: "Profit from interest and fines is shared according to how many shares each woman bought.",
-      totalSharesN: "Total shares", status: "Status", issued: "Issued",
-      quickAdd: "Quick actions", presentN: "{n} present", wa_meeting: "Meeting summary",
-      noData: "Nothing here yet", optional: "optional", pick: "Choose",
-      loanFor: "Loan for", fromWho: "Who", lastMeeting: "Last meeting",
-      installNote: "Tip: open in Chrome and choose \"Add to Home screen\" to use it like an app, even offline.",
-      or: "or", myLimit: "My loan limit", synced: "Saved online", syncing: "Saving", notSynced: "Not synced", localOnly: "This phone only",
-      iAmAdmin: "I run the books", adminSub: "Katibu, mwenyekiti or treasurer",
-      iAmMember: "I'm a member", memberSub: "See my savings, loans and share-out",
-      newGroup: "Start a new kikoba", newGroupSub: "Set up your group for the first time",
-      login: "Log in", logout: "Log out", pin6: "PIN (6 digits)", pinNew: "Choose a 6-digit PIN", pinAgain: "Repeat the PIN",
-      joinCode: "Join code from the katibu", firstTime: "First time here? Use your join code", haveAccount: "Already set up? Log in",
-      register: "Create my login", badLogin: "Phone or PIN is wrong", badCode: "Phone or join code is wrong",
-      noAccess: "This login is not linked to any kikoba", netErr: "Could not connect. Check the internet and try again.",
-      pinMismatch: "The two PINs are different", pinShort: "The PIN must be 6 digits",
-      onlineCard: "Online access", goOnline: "Put the books online",
-      goOnlineText: "Create your admin login. The books are then saved online and every member can see her own statement.",
-      notConfigured: "Online logins are not switched on yet. The database details go in config.js.",
-      signedInAs: "Signed in as {x}", yourPhone: "Your phone number",
-      inviteTitle: "Member login", inviteText: "Give this code to {x}. She uses it once with her phone number to create her login.",
-      sendInvite: "Send invite on WhatsApp", needPhone: "Add her phone number to give her a login.",
-      makeAdmin: "Give admin access", adminDone: "She can now manage the books", adminWait: "She must log in once first",
-      conflict: "Updated from another device", myKikoba: "My kikoba", hello: "Habari, {x}",
-      expectedPayout: "Expected share-out", group: "Group", updatedAt: "Updated {x}",
-      noStatement: "Your statement appears after the katibu saves the next meeting.",
-      inviteMsg: "Karibu {g}! Open {u} and choose \"I'm a member\". Phone: {p}. Join code: {c}",
-      confirmLogout: "Log out of this phone? The books stay saved online.", wait: "Please wait"
-    },
-    sw: {
-      home: "Nyumbani", members: "Wanachama", meetings: "Vikao", loans: "Mikopo", more: "Zaidi",
-      cashBox: "Fedha sandukuni", loanFund: "Mfuko wa mikopo", socialFund: "Mfuko wa jamii",
-      sharesBought: "Hisa zilizonunuliwa", loansOut: "Mikopo inayodaiwa", unpaidFines: "Faini zisizolipwa",
-      activeMembers: "Wanachama", startMeeting: "Anza kikao", addMember: "Mwanachama mpya", newLoan: "Mkopo mpya",
-      recent: "Vikao vya karibuni", seeAll: "Vyote", noMeetings: "Hakuna vikao bado. Anzeni kikao cha kwanza.",
-      noMembers: "Hakuna wanachama bado. Ongeza akina mama wa kikundi chako.", noLoans: "Hakuna mikopo bado.",
-      name: "Jina kamili", phone: "Simu", role: "Wadhifa", kin: "Mtu wa karibu", joined: "Alijiunga",
-      save: "Hifadhi", cancel: "Ghairi", del: "Futa", edit: "Hariri", close: "Funga",
-      r_member: "Mwanachama", r_chair: "Mwenyekiti", r_secretary: "Katibu", r_treasurer: "Mweka hazina", r_keyholder: "Mtunza ufunguo",
-      present: "Yupo", late: "Kachelewa", absent: "Hayupo",
-      shares: "Hisa", social: "Mfuko wa jamii", repay: "Rejesho la mkopo", balance: "Salio",
-      meetingDate: "Tarehe ya kikao", notes: "Kumbukumbu", saveMeeting: "Hifadhi kikao", newMeeting: "Kikao kipya", editMeeting: "Hariri kikao",
-      attendance: "Mahudhurio", collected: "Makusanyo", amount: "Kiasi", months: "Miezi",
-      interest: "Riba (% kwa mwezi)", guarantors: "Wadhamini", purpose: "Madhumuni",
-      issueLoan: "Toa mkopo", maxLoan: "Kikomo chake: {x}", totalDue: "Jumla ya kurejesha", monthly: "Kwa mwezi",
-      paid: "Amelipa", due: "Mwisho", overdue: "Umechelewa", activeL: "Unaendelea", cleared: "Umemalizika",
-      recordRepayment: "Weka rejesho", repayments: "Marejesho", noRepayments: "Hakuna marejesho bado.",
-      fines: "Faini", addFine: "Ongeza faini", reason: "Sababu", markPaid: "Imelipwa", unpaid: "Haijalipwa",
-      f_late: "Kuchelewa kikaoni", f_absent: "Kutohudhuria", f_lateRepay: "Kuchelewa kurejesha", f_other: "Nyingine",
-      noFines: "Hakuna faini. Kikundi chenye nidhamu!",
-      payouts: "Mfuko wa jamii", addPayout: "Weka malipo", noPayouts: "Hakuna malipo ya mfuko wa jamii bado.",
-      p_illness: "Ugonjwa", p_funeral: "Msiba", p_birth: "Kujifungua", p_wedding: "Harusi", p_other: "Nyingine",
-      shareout: "Mgao", settings: "Mipangilio", backup: "Nakala",
-      groupName: "Jina la kikundi", sharePrice: "Bei ya hisa (TSh)", maxShares: "Hisa za juu kwa kikao",
-      socialFee: "Mchango wa jamii kwa kikao (TSh)", loanMultiple: "Kikomo cha mkopo (mara akiba yake)",
-      cycleStart: "Mzunguko ulianza", language: "Lugha",
-      pin: "Namba ya siri", pinHint: "Tarakimu 4. Acha wazi kama hutaki.",
-      fineLateAmt: "Faini ya kuchelewa (TSh)", fineAbsentAmt: "Faini ya kutohudhuria (TSh)", fineRepayAmt: "Faini ya kuchelewa kurejesha (TSh)",
-      rules: "Kanuni za kikundi", exportB: "Pakua nakala", importB: "Rejesha nakala", reset: "Futa data yote",
-      backupText: "Taarifa zinakaa kwenye simu hii tu. Pakua nakala baada ya kila kikao na uitunze, mfano WhatsApp au Google Drive.",
-      confirmReset: "Futa kila kitu kwenye simu hii? Haiwezi kurudishwa.",
-      confirmDelete: "Futa hii? Haiwezi kurudishwa.",
-      perShare: "Thamani ya hisa moja", distributable: "Jumla ya kugawa", profit: "Faida iliyopatikana",
-      interestEarned: "Riba iliyopatikana", finesPaid: "Faini zilizolipwa", payout: "Anapata",
-      lessLoan: "toa deni {x}", shareWA: "Tuma WhatsApp", statement: "Taarifa",
-      welcome: "Karibu", welcomeText: "Akiba, mikopo na mgao wa kikoba chenu, sehemu moja.",
-      start: "Anzisha kikoba chetu", demo: "Jaribu na data ya mfano",
-      enterPin: "Weka namba ya siri", wrongPin: "Namba si sahihi", search: "Tafuta mwanachama",
-      inactive: "Ameondoka", stillActive: "Bado yupo", savings: "Akiba",
-      loanTooBig: "Imezidi kikomo chake cha {x}", lowCash: "Mfuko wa mikopo una {x} tu",
-      outstandingWarn: "Mikopo bado inadaiwa: {x}. Deni la kila mkopaji linakatwa kwenye mgao wake.",
-      autoFines: "Faini za waliochelewa na wasiohudhuria zinaongezwa zenyewe.",
-      saved: "Imehifadhiwa", deletedT: "Imefutwa", restored: "Nakala imerejeshwa", badFile: "Faili hili si nakala ya kikoba",
-      total: "Jumla", date: "Tarehe", member: "Mwanachama", meeting: "Kikao",
-      openLoan: "Mkopo unaoendelea", noOpen: "Hana mkopo", contributions: "Michango",
-      ofShares: "Hisa {n}", sharesShort: "hisa",
-      shareoutNote: "Faida ya riba na faini inagawanywa kulingana na idadi ya hisa alizonunua kila mama.",
-      totalSharesN: "Jumla ya hisa", status: "Hali", issued: "Ulitolewa",
-      quickAdd: "Haraka", presentN: "{n} walihudhuria", wa_meeting: "Muhtasari wa kikao",
-      noData: "Hakuna kitu bado", optional: "si lazima", pick: "Chagua",
-      loanFor: "Mkopo kwa", fromWho: "Nani", lastMeeting: "Kikao cha mwisho",
-      installNote: "Dokezo: fungua kwenye Chrome kisha chagua \"Add to Home screen\" uitumie kama app, hata bila mtandao.",
-      or: "au", myLimit: "Kikomo changu cha mkopo", synced: "Imehifadhiwa", syncing: "Inahifadhi", notSynced: "Haijahifadhiwa", localOnly: "Simu hii tu",
-      iAmAdmin: "Mimi ni katibu", adminSub: "Katibu, mwenyekiti au mweka hazina",
-      iAmMember: "Mimi ni mwanachama", memberSub: "Ona akiba, mikopo na mgao wangu",
-      newGroup: "Anzisha kikoba kipya", newGroupSub: "Sajili kikundi chako mara ya kwanza",
-      login: "Ingia", logout: "Toka", pin6: "Namba ya siri (tarakimu 6)", pinNew: "Chagua namba ya siri ya tarakimu 6", pinAgain: "Rudia namba ya siri",
-      joinCode: "Namba ya kujiunga kutoka kwa katibu", firstTime: "Mara ya kwanza? Tumia namba ya kujiunga", haveAccount: "Tayari umejisajili? Ingia",
-      register: "Fungua akaunti yangu", badLogin: "Simu au namba ya siri si sahihi", badCode: "Simu au namba ya kujiunga si sahihi",
-      noAccess: "Akaunti hii haijaunganishwa na kikoba chochote", netErr: "Imeshindwa kuunganisha. Angalia mtandao ujaribu tena.",
-      pinMismatch: "Namba mbili hazifanani", pinShort: "Namba ya siri iwe tarakimu 6",
-      onlineCard: "Huduma ya mtandaoni", goOnline: "Weka vitabu mtandaoni",
-      goOnlineText: "Fungua akaunti yako ya katibu. Vitabu vitahifadhiwa mtandaoni na kila mwanachama ataona taarifa yake.",
-      notConfigured: "Akaunti za mtandaoni bado hazijawashwa. Taarifa za database zinawekwa kwenye config.js.",
-      signedInAs: "Umeingia kama {x}", yourPhone: "Namba yako ya simu",
-      inviteTitle: "Akaunti ya mwanachama", inviteText: "Mpe {x} namba hii. Ataitumia mara moja pamoja na simu yake kufungua akaunti.",
-      sendInvite: "Tuma mwaliko WhatsApp", needPhone: "Weka namba ya simu yake ili apate akaunti.",
-      makeAdmin: "Mpe ruhusa ya katibu", adminDone: "Sasa anaweza kusimamia vitabu", adminWait: "Lazima aingie mara moja kwanza",
-      conflict: "Imesasishwa kutoka kifaa kingine", myKikoba: "Kikoba changu", hello: "Habari, {x}",
-      expectedPayout: "Mgao unaotarajiwa", group: "Kikundi", updatedAt: "Imesasishwa {x}",
-      noStatement: "Taarifa yako itaonekana baada ya katibu kuhifadhi kikao kijacho.",
-      inviteMsg: "Karibu {g}! Fungua {u} kisha chagua \"Mimi ni mwanachama\". Simu: {p}. Namba ya kujiunga: {c}",
-      confirmLogout: "Toka kwenye simu hii? Vitabu vinabaki mtandaoni.", wait: "Subiri kidogo"
-    }
-  };
 
   /* ================= Icons ================= */
   const P = {
@@ -169,22 +16,26 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"/>',
     alert: '<path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4.5M12 17.2v.3"/>',
-    pie: '<path d="M12 3a9 9 0 1 0 9 9h-9V3Z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15V3.5Z"/>',
-    cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+    doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+    cog: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
     back: '<path d="M15 5l-7 7 7 7"/>',
     chev: '<path d="M9 5l7 7-7 7"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
     dl: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
     ul: '<path d="M12 16V5M7 9.5l5-5 5 5M5 20h14"/>',
     wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8.5 19L4 20Z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a3.6 3.6 0 0 1-1.8-1.8l.8-1-1-2L9 9.5Z"/>',
-    piggy: '<path d="M5 11a7 6 0 0 1 12.5-3.6L20 6.5V10l1 1.5v3l-2 .5-1.4 2.5V20h-3v-1.6a8 8 0 0 1-3.2 0V20h-3v-2.4A6 6 0 0 1 5 13.5"/><path d="M3 10.5c.5 1.4 1.3 2 2 2"/><circle cx="15.5" cy="10.5" r=".6" fill="currentColor"/>',
+    piggy: '<path d="M5 11a7 6 0 0 1 12.5-3.6L20 6.5V10l1 1.5v3l-2 .5-1.4 2.5V20h-3v-1.6a8 8 0 0 1-3.2 0V20h-3v-2.4A6 6 0 0 1 5 13.5"/><circle cx="15.5" cy="10.5" r=".6" fill="currentColor"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
     out: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>',
     key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l2 2M14 9l2 2"/>',
-    book: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7h6"/>',
-    spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
-    cloud: '<path d="M7 18h10a4 4 0 0 0 .7-7.9A6 6 0 0 0 6.2 9 4.5 4.5 0 0 0 7 18Z"/>'
+    book: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/>',
+    bank: '<path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+    bolt: '<path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    cloud: '<path d="M7 18h10a4 4 0 0 0 .7-7.9A6 6 0 0 0 6.2 9 4.5 4.5 0 0 0 7 18Z"/>',
+    print: '<path d="M7 9V3h10v6"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+    sheet: '<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M4 9h16M4 14.5h16M10 3.5v17"/>'
   };
   const ic = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 
@@ -192,22 +43,22 @@
   function blank() {
     return {
       settings: {
-        groupName: "", sharePrice: 2000, maxShares: 5, socialFee: 1000, interestRate: 10,
-        loanMultiple: 3, fineLate: 500, fineAbsent: 1000, fineLateRepay: 2000,
-        cycleStart: today(), lang: "en", pin: ""
+        groupName: "", openingDate: "2026-12-31", openingBank: 0, openingJamii: 0,
+        minShare: 200000, maxShare: 2000000, jamiiFee: 50000, missFine: 20000, latePct: 10, annualFee: 3000000,
+        loanRate: 10, loanMax: 70000000, coverRatio: 3, loanMonths: 24,
+        emergMax: 2000000, emergRate: 2, emergMonths: 3,
+        payParent: 3000000, payInlaw: 2000000, payMember: 5000000, pin: ""
       },
-      members: [], meetings: [], loans: [], repayments: [], fines: [], payouts: []
+      members: [], months: [], loans: [], repayments: [], fines: [], payouts: [], txns: []
     };
   }
-  function load() {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (!raw) return blank();
-      const d = JSON.parse(raw);
-      const b = blank();
-      return Object.assign(b, d, { settings: Object.assign(b.settings, d.settings || {}) });
-    } catch (e) { return blank(); }
+  function normalise(d) {
+    const b = blank();
+    const n = Object.assign(b, d || {}, { settings: Object.assign(b.settings, (d && d.settings) || {}) });
+    ["members", "months", "loans", "repayments", "fines", "payouts", "txns"].forEach((k) => { if (!Array.isArray(n[k])) n[k] = []; });
+    return n;
   }
+  function load() { try { return normalise(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return blank(); } }
   let S = load();
   function save(noPush) {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("Storage full"); }
@@ -215,119 +66,155 @@
   }
 
   /* ================= Helpers ================= */
-  function today() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+  const iso = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+  const today = () => iso(new Date());
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const num = (v) => { const n = parseFloat(String(v).replace(/,/g, "")); return isFinite(n) ? n : 0; };
-  const money = (n) => "TSh " + Math.round(n).toLocaleString("en-US");
-  function t(k, vars) {
-    let s = (I18N[S.settings.lang] || I18N.en)[k];
-    if (s == null) s = I18N.en[k] ?? k;
-    if (vars) for (const v in vars) s = s.replace("{" + v + "}", vars[v]);
-    return s;
-  }
-  function fdate(iso) {
-    if (!iso) return "";
-    const d = new Date(iso + "T00:00:00");
-    try { return d.toLocaleDateString(S.settings.lang === "sw" ? "sw-TZ" : "en-GB", { day: "numeric", month: "short", year: "numeric" }); }
-    catch (e) { return iso; }
-  }
-  function addMonths(iso, m) { const d = new Date(iso + "T00:00:00"); d.setMonth(d.getMonth() + Number(m)); return d.toISOString().slice(0, 10); }
+  const num = (v) => { const n = parseFloat(String(v ?? "").replace(/,/g, "")); return isFinite(n) ? n : 0; };
+  const fmt = (n) => Math.round(n).toLocaleString("en-US");
+  const money = (n) => "TSh " + fmt(n);
+  const short = (n) => { const a = Math.abs(n); return a >= 1e6 ? (n / 1e6).toFixed(a >= 1e8 ? 0 : 1).replace(/\.0$/, "") + "M" : a >= 1e3 ? Math.round(n / 1e3) + "k" : fmt(n); };
+  function fdate(s) { if (!s) return ""; try { return new Date(s + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); } catch (e) { return s; } }
+  function monthEnd(ym) { const [y, m] = ym.split("-").map(Number); return iso(new Date(y, m, 0)); }
+  function monthLabel(ym) { const [y, m] = ym.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" }); }
+  function monthShort(ym) { const [y, m] = ym.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "short" }); }
+  function nextMonth(ym) { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+  function addMonths(isoDate, n) { const d = new Date(isoDate + "T00:00:00"); d.setMonth(d.getMonth() + Number(n)); return iso(d); }
+  function monthsBetween(a, b) { const x = new Date(a + "T00:00:00"), y = new Date(b + "T00:00:00"); return (y.getFullYear() - x.getFullYear()) * 12 + (y.getMonth() - x.getMonth()); }
   const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const member = (id) => S.members.find((m) => m.id === id);
   const mname = (id) => (member(id) || {}).name || "?";
+  const first = (n) => String(n || "").split(" ")[0];
+  const titleCase = (s) => String(s || "").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  const byName = (a, b) => a.name.localeCompare(b.name);
   let toastTimer;
   function toast(msg) {
-    const el = document.getElementById("toast");
+    const el = document.getElementById("toast"); if (!el) return;
     el.textContent = msg; el.classList.add("show");
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 1900);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
   }
-  function wa(text) { window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank"); }
+  function pmt(principal, annualRate, months) {
+    const r = annualRate / 1200; if (!r) return principal / months;
+    return (principal * r) / (1 - Math.pow(1 + r, -months));
+  }
 
-  /* ================= Calculations ================= */
-  function memberShares(id) {
-    let n = 0, v = 0;
-    for (const mt of S.meetings) { const e = mt.entries[id]; if (e) { n += e.shares || 0; v += (e.shares || 0) * (mt.sharePrice || S.settings.sharePrice); } }
-    return { n, v };
-  }
-  function memberSocial(id) { let v = 0; for (const mt of S.meetings) { const e = mt.entries[id]; if (e && e.social) v += e.social; } return v; }
-  const loanDue = (l) => l.amount * (1 + (l.rate / 100) * l.months);
-  const loanPaid = (l) => S.repayments.filter((r) => r.loanId === l.id).reduce((a, r) => a + r.amount, 0);
-  const loanBal = (l) => Math.max(0, loanDue(l) - loanPaid(l));
-  function loanStatus(l) {
-    if (loanBal(l) < 1) return "cleared";
-    if (today() > addMonths(l.date, l.months)) return "overdue";
-    return "active";
-  }
-  const openLoans = (id) => S.loans.filter((l) => l.memberId === id && loanBal(l) >= 1).sort((a, b) => a.date.localeCompare(b.date));
-  const memberLoanBal = (id) => openLoans(id).reduce((a, l) => a + loanBal(l), 0);
-  const memberUnpaidFines = (id) => S.fines.filter((f) => f.memberId === id && !f.paid).reduce((a, f) => a + f.amount, 0);
-  function loanLimit(id) { return Math.max(0, memberShares(id).v * S.settings.loanMultiple - memberLoanBal(id)); }
-
-  function totals() {
-    let sharesN = 0, sharesV = 0, socialIn = 0;
-    for (const mt of S.meetings) for (const id in mt.entries) {
-      const e = mt.entries[id]; sharesN += e.shares || 0; sharesV += (e.shares || 0) * (mt.sharePrice || S.settings.sharePrice); socialIn += e.social || 0;
+  /* ================= Loan maths ================= */
+  // Reducing balance: each payment first covers one month's interest on the balance, the rest reduces principal.
+  // Emergency: flat interest on the amount, repaid in equal parts.
+  function ledger(l, upto = "9999-12-31") {
+    if (l.closed) return { balance: 0, owed: 0, interest: 0, paid: 0, rows: [] };
+    const reps = S.repayments.filter((r) => r.loanId === l.id && r.date <= upto).sort((a, b) => a.date.localeCompare(b.date));
+    const rows = []; let interest = 0, paid = 0;
+    if (l.type === "emergency") {
+      const total = l.amount * (1 + l.rate / 100); const share = (l.rate / 100) / (1 + l.rate / 100);
+      for (const r of reps) { const i = r.amount * share; interest += i; paid += r.amount; rows.push({ r, interest: i, principal: r.amount - i, balance: Math.max(0, total - paid) }); }
+      const owed = Math.max(0, total - paid);
+      return { balance: Math.max(0, l.amount - (paid - interest)), owed, interest, paid, rows };
     }
-    const issued = S.loans.reduce((a, l) => a + l.amount, 0);
-    const repaid = S.repayments.reduce((a, r) => a + r.amount, 0);
-    let interest = 0;
-    for (const l of S.loans) { const due = loanDue(l); if (due > 0) interest += loanPaid(l) * ((due - l.amount) / due); }
-    const finesPaid = S.fines.filter((f) => f.paid).reduce((a, f) => a + f.amount, 0);
-    const finesUnpaid = S.fines.filter((f) => !f.paid).reduce((a, f) => a + f.amount, 0);
-    const payouts = S.payouts.reduce((a, p) => a + p.amount, 0);
-    const outstanding = S.loans.reduce((a, l) => a + loanBal(l), 0);
-    const loanFund = sharesV + repaid + finesPaid - issued;
-    const socialFund = socialIn - payouts;
-    return { sharesN, sharesV, socialIn, issued, repaid, interest, finesPaid, finesUnpaid, payouts, outstanding, loanFund, socialFund, cash: loanFund + socialFund };
+    let bal = l.amount;
+    for (const r of reps) {
+      let i = (bal * l.rate) / 1200; let p = r.amount - i;
+      if (p < 0) { i = r.amount; p = 0; }
+      if (p > bal) p = bal;
+      bal -= p; interest += i; paid += r.amount;
+      rows.push({ r, interest: i, principal: p, balance: bal });
+    }
+    if (bal < 1) bal = 0;
+    return { balance: bal, owed: remainingPI(bal, l.rate, l.instalment), interest, paid, rows };
+  }
+  // Principal + interest still to pay if the instalment is kept up
+  function remainingPI(bal, rate, inst) {
+    let b = bal, total = 0, n = 0; const r = rate / 1200;
+    if (b < 1) return 0;
+    if (!inst || inst <= b * r) return b * (1 + r);
+    while (b > 0.5 && n < 600) { const i = b * r; const pay = Math.min(inst, b + i); total += pay; b = b + i - pay; n++; }
+    return total;
+  }
+  function loanStatus(l, upto = "9999-12-31") {
+    if (l.closed) return "closed";
+    const L = ledger(l, upto);
+    if ((l.type === "emergency" ? L.owed : L.balance) < 1) return "cleared";
+    const ref = upto === "9999-12-31" ? today() : upto;
+    if (l.type === "emergency") return ref > addMonths(l.date, l.months) ? "overdue" : "active";
+    // Only months that have been recorded count as due
+    const lastRec = S.months.map((m) => m.date).filter((d) => d <= ref).sort().pop() || S.settings.openingDate;
+    // Behind if paid less than the instalments that have fallen due since tracking started
+    const start = l.opening ? S.settings.openingDate : l.date;
+    const due = Math.max(0, monthsBetween(start, lastRec)) * l.instalment;
+    const paidSince = S.repayments.filter((r) => r.loanId === l.id && r.date <= lastRec && r.date > start).reduce((a, r) => a + r.amount, 0);
+    return paidSince + 1 < due - l.instalment * 0.05 ? "behind" : "active";
+  }
+  const liveLoans = (mid, upto = "9999-12-31") => S.loans.filter((l) => l.memberId === mid && !l.closed && l.date <= upto && (l.type === "emergency" ? ledger(l, upto).owed : ledger(l, upto).balance) >= 1);
+  const normalLoan = (mid) => liveLoans(mid).filter((l) => l.type !== "emergency").sort((a, b) => b.date.localeCompare(a.date))[0];
+  const emergLoan = (mid) => liveLoans(mid).filter((l) => l.type === "emergency").sort((a, b) => a.date.localeCompare(b.date))[0];
+
+  /* ================= Totals ================= */
+  function memberTotals(mid, upto = "9999-12-31") {
+    const m = member(mid) || { open: {} }; const o = m.open || {};
+    let shares = num(o.shares), jamii = num(o.jamii), fines = num(o.fines), interest = num(o.interest), annual = num(o.annual);
+    for (const mt of S.months) { if (mt.date > upto) continue; const e = mt.entries[mid]; if (e) { shares += num(e.shares); jamii += num(e.jamii); annual += num(e.annual); } }
+    fines += S.fines.filter((f) => f.memberId === mid && f.paid && (f.paidDate || f.date) <= upto).reduce((a, f) => a + f.amount, 0);
+    let principal = 0, owed = 0;
+    for (const l of S.loans.filter((x) => x.memberId === mid && !x.closed && x.date <= upto)) { const L = ledger(l, upto); interest += L.interest; principal += L.balance; owed += l.type === "emergency" ? L.owed : L.owed; }
+    const unpaidFines = S.fines.filter((f) => f.memberId === mid && f.date <= upto && !(f.paid && (f.paidDate || f.date) <= upto)).reduce((a, f) => a + f.amount, 0);
+    return { annual, shares, jamii, fines, interest, principal, owed, unpaidFines, total: annual + shares + jamii + fines, cover: annual + shares };
+  }
+  function loanLimit(mid) {
+    const t = memberTotals(mid);
+    return Math.min(S.settings.loanMax, t.cover * S.settings.coverRatio);
+  }
+  function groupTotals(upto = "9999-12-31") {
+    const s = S.settings; let bank = num(s.openingBank), jamii = num(s.openingJamii);
+    let sharesIn = 0, jamiiIn = 0, annualIn = 0, repaid = 0, interestIn = 0, finesIn = 0, disbursed = 0, payouts = 0, bankInt = 0, bankChg = 0, expenses = 0;
+    for (const mt of S.months) { if (mt.date > upto) continue; for (const id in mt.entries) { const e = mt.entries[id]; sharesIn += num(e.shares); jamiiIn += num(e.jamii); annualIn += num(e.annual); } }
+    for (const r of S.repayments) if (r.date <= upto) repaid += r.amount;
+    for (const f of S.fines) if (f.paid && (f.paidDate || f.date) <= upto) finesIn += f.amount;
+    for (const l of S.loans) if (!l.closed && !l.opening && l.date <= upto) disbursed += l.amount;
+    let fromMain = 0;
+    for (const p of S.payouts) if (p.date <= upto) { payouts += p.amount; jamii -= p.fromJamii; fromMain += p.fromMain; }
+    for (const x of S.txns) {
+      if (x.date > upto) continue;
+      if (x.type === "bankInterest") bankInt += x.amount; else if (x.type === "bankCharge") bankChg += x.amount; else { expenses += x.amount; if (x.fund === "jamii") jamii -= x.amount; }
+    }
+    let principalOut = 0, owedOut = 0, emergOut = 0;
+    for (const l of S.loans) {
+      if (l.closed || l.date > upto) continue;
+      const L = ledger(l, upto); interestIn += L.interest;
+      if (l.type === "emergency") { emergOut += L.balance; owedOut += L.owed; } else { principalOut += L.balance; owedOut += L.owed; }
+    }
+    jamii += jamiiIn;
+    bank += sharesIn + jamiiIn + annualIn + repaid + finesIn + bankInt - bankChg - expenses - disbursed - payouts;
+    const unpaidFines = S.fines.filter((f) => f.date <= upto && !(f.paid && (f.paidDate || f.date) <= upto)).reduce((a, f) => a + f.amount, 0);
+    let contributions = 0, interestAll = 0;
+    for (const m of S.members) { const t = memberTotals(m.id, upto); contributions += t.total; interestAll += t.interest; }
+    return { bank, jamii, main: bank - jamii, sharesIn, jamiiIn, repaid, interestIn, finesIn, disbursed, payouts, fromMain, bankInt, bankChg, expenses, principalOut, emergOut, owedOut, unpaidFines, contributions, interestAll };
   }
 
   /* ================= Cloud (Supabase) ================= */
   const CFG = window.KIKOBA_CONFIG || {};
   const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
-  const CLOUD_KEY = "kikoba.cloud";
+  const CLOUD_KEY = "kikoba.cloud2";
   let C = (() => { try { return JSON.parse(localStorage.getItem(CLOUD_KEY)) || {}; } catch (e) { return {}; } })();
   const saveC = () => localStorage.setItem(CLOUD_KEY, JSON.stringify(C));
   let syncState = C.dirty ? "off" : "ok";
-
-  function normPhone(p) {
-    let d = String(p || "").replace(/\D/g, "");
-    if (d.startsWith("0")) d = "255" + d.slice(1);
-    if (d.length === 9) d = "255" + d;
-    return d;
-  }
+  function normPhone(p) { let d = String(p || "").replace(/\D/g, ""); if (d.startsWith("0")) d = "255" + d.slice(1); if (d.length === 9) d = "255" + d; return d; }
   const emailOf = (p) => normPhone(p) + "@kikoba.app";
   const prettyPhone = (p) => { const d = normPhone(p); return d.startsWith("255") ? "0" + d.slice(3) : d; };
   const isAdmin = () => sb && C.role === "admin" && C.groupId;
-
-  function setSync(s) {
-    syncState = s;
-    const el = document.getElementById("sync"); if (el) el.outerHTML = syncPill();
-  }
+  function setSync(s) { syncState = s; const el = document.getElementById("sync"); if (el) el.outerHTML = syncPill(); }
   function syncPill() {
-    if (!isAdmin()) return `<span class="sync" id="sync"><i></i>${t("localOnly")}</span>`;
-    const cls = syncState === "busy" ? "busy" : syncState === "off" ? "off" : "ok";
-    return `<span class="sync ${cls}" id="sync"><i></i>${t(cls === "busy" ? "syncing" : cls === "off" ? "notSynced" : "synced")}</span>`;
+    if (!isAdmin()) return `<span class="sync" id="sync"><i></i>On this device</span>`;
+    const c = syncState === "busy" ? "busy" : syncState === "off" ? "off" : "ok";
+    return `<span class="sync ${c}" id="sync"><i></i>${c === "busy" ? "Saving" : c === "off" ? "Not saved online" : "Saved online"}</span>`;
   }
-
-  async function signIn(phone, pin) {
-    const { data, error } = await sb.auth.signInWithPassword({ email: emailOf(phone), password: pin });
-    if (error) throw error;
+  async function signIn(phone, pw) { const { data, error } = await sb.auth.signInWithPassword({ email: emailOf(phone), password: pw }); if (error) throw error; return data.user; }
+  async function signUpOrIn(phone, pw) {
+    const { data, error } = await sb.auth.signUp({ email: emailOf(phone), password: pw });
+    if (error) { if (/registered|exists/i.test(error.message)) return signIn(phone, pw); throw error; }
+    if (!data.session) return signIn(phone, pw);
     return data.user;
   }
-  async function signUpOrIn(phone, pin) {
-    const { data, error } = await sb.auth.signUp({ email: emailOf(phone), password: pin });
-    if (error) { if (/registered|exists/i.test(error.message)) return signIn(phone, pin); throw error; }
-    if (!data.session) return signIn(phone, pin);
-    return data.user;
-  }
-  function keepLocal(state) {
-    const lang = S.settings.lang, pin = S.settings.pin;
-    const b = blank();
-    const n = Object.assign(b, state, { settings: Object.assign(b.settings, (state && state.settings) || {}) });
-    n.settings.lang = lang; n.settings.pin = pin;
-    return n;
-  }
+  function keepLocal(state) { const pin = S.settings.pin; const n = normalise(state); n.settings.pin = pin; return n; }
   async function pullGroup() {
     const { data, error } = await sb.from("groups").select("state,version").eq("id", C.groupId).single();
     if (error) throw error;
@@ -335,8 +222,7 @@
   }
   async function pullStatement() {
     const { data, error } = await sb.from("statements").select("data").eq("group_id", C.groupId).eq("phone", C.phone).maybeSingle();
-    if (error) throw error;
-    C.statement = data ? data.data : null; saveC();
+    if (error) throw error; C.statement = data ? data.data : null; saveC();
   }
   async function resolveAccess(user) {
     const { data: adm, error } = await sb.from("group_admins").select("group_id").eq("user_id", user.id);
@@ -344,27 +230,18 @@
     if (adm && adm.length) { C = { role: "admin", groupId: adm[0].group_id, phone: normPhone(user.email) }; await pullGroup(); saveC(); return; }
     const { data: links } = await sb.from("member_links").select("group_id,phone").eq("user_id", user.id);
     if (links && links.length) { C = { role: "member", groupId: links[0].group_id, phone: links[0].phone }; await pullStatement(); saveC(); return; }
-    await sb.auth.signOut();
-    throw new Error("noAccess");
+    await sb.auth.signOut(); throw new Error("noAccess");
   }
-
-  // Each member's private statement, published by the admin on every save
   function statementData(m) {
-    const T = totals(); const pot = sharePot(T); const perShare = T.sharesN ? pot / T.sharesN : 0;
-    const sh = memberShares(m.id);
-    const hist = [...S.meetings].filter((mt) => mt.entries[m.id]).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12)
-      .map((mt) => { const e = mt.entries[m.id]; return { date: mt.date, att: e.att, shares: e.shares || 0, social: e.social || 0 }; });
+    const t = memberTotals(m.id); const g = groupTotals();
+    const months = [...S.months].sort((a, b) => b.month.localeCompare(a.month)).slice(0, 12).filter((mt) => mt.entries[m.id])
+      .map((mt) => { const e = mt.entries[m.id]; return { month: mt.month, shares: num(e.shares), jamii: num(e.jamii), repay: num(e.repay) + num(e.erepay) }; });
     return {
-      name: m.name, role: m.role || "member", groupName: S.settings.groupName, sharePrice: S.settings.sharePrice,
-      shares: sh.n, savings: sh.v, social: memberSocial(m.id), loanBal: memberLoanBal(m.id), limit: loanLimit(m.id),
-      unpaidFines: memberUnpaidFines(m.id), payout: sh.n * perShare - memberLoanBal(m.id) - memberUnpaidFines(m.id),
-      loans: S.loans.filter((l) => l.memberId === m.id).sort((a, b) => b.date.localeCompare(a.date)).map((l) => ({
-        amount: l.amount, date: l.date, due: addMonths(l.date, l.months), total: loanDue(l), paid: loanPaid(l), bal: loanBal(l), status: loanStatus(l)
-      })),
-      fines: S.fines.filter((f) => f.memberId === m.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20).map((f) => ({ date: f.date, amount: f.amount, reason: f.reason, paid: !!f.paid })),
-      history: hist,
-      group: { cash: T.cash, loanFund: T.loanFund, socialFund: T.socialFund, members: S.members.filter((x) => x.active !== false).length, perShare },
-      updated: new Date().toISOString()
+      name: m.name, groupName: S.settings.groupName, totals: t, limit: loanLimit(m.id),
+      loans: S.loans.filter((l) => l.memberId === m.id).sort((a, b) => b.date.localeCompare(a.date)).map((l) => {
+        const L = ledger(l); return { type: l.type, amount: l.origAmount || l.amount, date: l.origDate || l.date, instalment: l.instalment, balance: L.balance, owed: L.owed, status: loanStatus(l), closedDate: l.closedDate || "" };
+      }),
+      months, group: { bank: g.bank, jamii: g.jamii, members: S.members.filter((x) => x.active !== false).length }, updated: new Date().toISOString()
     };
   }
   function ensureCode(m) { if (!m.code) { m.code = String(Math.floor(100000 + Math.random() * 900000)); save(true); } return m.code; }
@@ -375,16 +252,11 @@
       statements.push({ phone, data: statementData(m) });
       if (m.active !== false) codes.push({ phone, code: ensureCode(m) });
     }
-    const state = JSON.parse(JSON.stringify(S)); state.settings.pin = ""; delete state.settings.lang;
+    const state = JSON.parse(JSON.stringify(S)); state.settings.pin = "";
     return { state, statements, codes };
   }
-
   let pushTimer = null, pushing = false, pushAgain = false;
-  function schedulePush() {
-    if (!isAdmin()) return;
-    C.dirty = true; saveC(); setSync("busy");
-    clearTimeout(pushTimer); pushTimer = setTimeout(push, 1200);
-  }
+  function schedulePush() { if (!isAdmin()) return; C.dirty = true; saveC(); setSync("busy"); clearTimeout(pushTimer); pushTimer = setTimeout(push, 1200); }
   async function push() {
     if (!isAdmin()) return;
     if (pushing) { pushAgain = true; return; }
@@ -392,49 +264,40 @@
     try {
       const p = buildPayload();
       const { data, error } = await sb.rpc("save_group", { gid: C.groupId, p_state: p.state, p_version: C.version || 0, p_statements: p.statements, p_codes: p.codes });
-      if (error) {
-        if (/conflict/.test(error.message)) { await pullGroup(); toast(t("conflict")); render(); setSync("ok"); }
-        else throw error;
-      } else { C.version = data; C.dirty = false; saveC(); setSync("ok"); }
+      if (error) { if (/conflict/.test(error.message)) { await pullGroup(); toast("Updated from another device"); render(); setSync("ok"); } else throw error; }
+      else { C.version = data; C.dirty = false; saveC(); setSync("ok"); }
     } catch (e) { setSync("off"); }
-    pushing = false;
-    if (pushAgain) { pushAgain = false; push(); }
+    pushing = false; if (pushAgain) { pushAgain = false; push(); }
   }
-  async function goOnline(phone, pin) {
-    await signUpOrIn(phone, pin);
-    const st = JSON.parse(JSON.stringify(S)); st.settings.pin = ""; delete st.settings.lang;
+  async function goOnline(phone, pw) {
+    await signUpOrIn(phone, pw);
+    const st = JSON.parse(JSON.stringify(S)); st.settings.pin = "";
     const { data, error } = await sb.rpc("create_group", { p_state: st });
     if (error) throw error;
-    C = { role: "admin", groupId: data, version: 0, phone: normPhone(phone) }; saveC();
-    await push();
+    C = { role: "admin", groupId: data, version: 0, phone: normPhone(phone) }; saveC(); await push();
   }
   async function logout() {
     if (C.dirty) await push();
     try { await sb.auth.signOut(); } catch (e) {}
-    const lang = S.settings.lang;
-    C = {}; saveC(); S = blank(); S.settings.lang = lang; save(true);
-    unlocked = false; sessionStorage.removeItem(UNLOCK_KEY);
-    go("home"); render();
+    C = {}; saveC(); S = blank(); save(true); unlocked = false; sessionStorage.removeItem(UNLOCK_KEY); go("home"); render();
   }
   function authError(e, fallback) {
     const m = String((e && e.message) || e);
-    if (m === "noAccess") return t("noAccess");
-    if (/bad_code/.test(m)) return t("badCode");
-    if (/invalid login|credentials/i.test(m)) return t(fallback || "badLogin");
-    if (/fetch|network|failed to/i.test(m)) return t("netErr");
+    if (m === "noAccess") return "This login is not linked to a kikoba yet";
+    if (/bad_code/.test(m)) return "Phone number or join code is wrong";
+    if (/invalid login|credentials/i.test(m)) return fallback || "Phone number or password is wrong";
+    if (/fetch|network|failed to/i.test(m)) return "Could not connect. Check the internet and try again.";
     return m;
   }
 
   /* ================= Router ================= */
   let unlocked = sessionStorage.getItem(UNLOCK_KEY) === "1";
-  function route() { return (location.hash.replace(/^#\/?/, "") || "home").split("/"); }
-  function go(h) { location.hash = "#/" + h; }
+  const route = () => (location.hash.replace(/^#\/?/, "") || "home").split("/");
+  const go = (h) => { location.hash = "#/" + h; };
   window.addEventListener("hashchange", render);
 
   function render() {
-    document.documentElement.lang = S.settings.lang;
-    const app = document.getElementById("app");
-    const tabs = document.getElementById("tabs");
+    const app = document.getElementById("app"), tabs = document.getElementById("tabs");
     closeSheet();
     const bare = (html) => { tabs.hidden = true; document.body.classList.remove("has-side"); app.innerHTML = `<div class="page">${html}</div>`; window.scrollTo(0, 0); };
     if (S.settings.pin && !unlocked) { bare(viewLock()); bindLock(); return; }
@@ -442,860 +305,876 @@
     if (C.role === "member") { bare(viewMe()); countUp(); return; }
     if (!S.settings.groupName) {
       if (r === "auth" && sb) { bare(viewAuth(a)); bindAuth(a); return; }
+      if (r === "setup") { bare(viewSetup()); bindSetup(); return; }
       bare(viewWelcome()); bindWelcome(); return;
     }
     const views = {
-      home: viewHome, members: viewMembers, member: () => viewMember(a), meetings: viewMeetings,
-      meeting: () => viewMeetingForm(a), loans: viewLoans, loan: () => viewLoan(a), more: viewMore,
-      social: viewSocial, fines: viewFines, shareout: viewShareout, settings: viewSettings
+      home: viewHome, members: viewMembers, member: () => viewMember(a), months: viewMonths, month: () => viewMonthForm(a),
+      loans: viewLoans, loan: () => viewLoan(a), more: viewMore, jamii: viewJamii, fines: viewFines, bank: viewBank,
+      reports: viewReports, report: () => viewReport(a), settings: viewSettings
     };
-    const v = views[r] || viewHome;
-    app.innerHTML = `<div class="page">${v()}</div>`;
-    renderTabs(r);
-    window.scrollTo(0, 0);
-    if (r === "meeting") bindMeeting(a);
+    app.innerHTML = `<div class="page">${(views[r] || viewHome)()}</div>`;
+    renderTabs(r); window.scrollTo(0, 0);
+    if (r === "month") bindMonth();
     if (r === "members") bindSearch();
     if (r === "settings") bindSettings();
     countUp();
   }
-
-  // Smoothly count big figures up from zero
+  function renderTabs(r) {
+    const tabs = document.getElementById("tabs");
+    const map = { home: "home", members: "members", member: "members", months: "months", month: "months", loans: "loans", loan: "loans", reports: "reports", report: "reports" };
+    const cur = map[r] || "more";
+    const items = [["home", "home", "Home"], ["members", "users", "Members"], ["months", "cal", "Monthly"], ["loans", "coins", "Loans"], ["more", "grid", "More"]];
+    tabs.innerHTML = `<a class="brand" href="#/home"><b>Ladies <em>Kikoba</em></b><small>${esc(S.settings.groupName)}</small></a>` +
+      items.map(([k, i, label]) => `<a href="#/${k}" class="${cur === k || (k === "more" && cur === "reports") ? "on" : ""}">${ic(i)}<span>${label}</span></a>`).join("") +
+      `<div class="side-foot">${isAdmin() ? "Signed in as " + prettyPhone(C.phone) : "Saved on this device"}</div>`;
+    tabs.hidden = false; document.body.classList.add("has-side");
+  }
   function countUp() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     document.querySelectorAll("[data-count]").forEach((el) => {
-      const target = Number(el.dataset.count); if (!isFinite(target) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      const t0 = performance.now(), dur = 900;
-      const step = (now) => {
-        const p = Math.min(1, (now - t0) / dur); const e = 1 - Math.pow(1 - p, 4);
-        el.textContent = Math.round(target * e).toLocaleString("en-US");
-        if (p < 1) requestAnimationFrame(step);
-      };
+      const target = Number(el.dataset.count); if (!isFinite(target)) return;
+      const t0 = performance.now();
+      const step = (now) => { const p = Math.min(1, (now - t0) / 900); el.textContent = fmt(target * (1 - Math.pow(1 - p, 4))); if (p < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     });
   }
-  const bigMoney = (n) => `<small>TSh</small><span data-count="${Math.round(n)}">${Math.round(n).toLocaleString("en-US")}</span>`;
+  const bigMoney = (n) => `<small>TSh</small><span data-count="${Math.round(n)}">${fmt(n)}</span>`;
+  const topbar = (title, back, right = "") => `<div class="topbar">${back ? `<a class="icon-btn" href="#/${back}" aria-label="Back">${ic("back")}</a>` : ""}<h1>${esc(title)}</h1>${right}</div>`;
+  const empty = (msg, icon = "heart") => `<div class="empty">${ic(icon)}<div>${msg}</div></div>`;
+  function styledName(n) { const w = String(n || "").trim().split(/\s+/); if (w.length < 2) return esc(n); return esc(w.slice(0, -1).join(" ")) + " <em>" + esc(w[w.length - 1]) + "</em>"; }
+  function longDate() { return new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }); }
+  const statusPill = (s) => `<span class="pill ${s === "cleared" || s === "closed" ? "ok" : s === "overdue" || s === "behind" ? "bad" : "pink"}">${{ active: "On track", behind: "Behind", overdue: "Overdue", cleared: "Cleared", closed: "Closed" }[s]}</span>`;
 
-  function renderTabs(r) {
-    const tabs = document.getElementById("tabs");
-    const map = { home: "home", members: "members", member: "members", meetings: "meetings", meeting: "meetings", loans: "loans", loan: "loans" };
-    const cur = map[r] || "more";
-    const items = [["home", "home"], ["members", "users"], ["meetings", "cal"], ["loans", "coins"], ["more", "grid"]];
-    tabs.innerHTML = `<a class="brand" href="#/home"><b>Ki<em>koba</em></b><small>${esc(S.settings.groupName)}</small></a>` +
-      items.map(([k, i]) => `<a href="#/${k}" class="${cur === k ? "on" : ""}">${ic(i)}<span>${t(k)}</span></a>`).join("") +
-      `<div class="side-foot">${isAdmin() ? t("signedInAs", { x: prettyPhone(C.phone) }) : t("localOnly")}</div>`;
-    tabs.hidden = false;
-    document.body.classList.add("has-side");
-  }
-
-  const topbar = (title, back, right = "") =>
-    `<div class="topbar">${back ? `<a class="icon-btn" href="#/${back}" aria-label="back">${ic("back")}</a>` : ""}<h1>${esc(title)}</h1>${right}</div>`;
-  const empty = (msg, icon = "heart") => `<div class="empty">${ic(icon)}<div>${esc(msg)}</div></div>`;
-
-  /* ================= Welcome & Lock ================= */
-  const logo = `<svg class="logo" viewBox="0 0 120 120"><rect width="120" height="120" rx="32" fill="#fbe6ee"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#f08bb3" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#d4447f"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#3a86c8" stroke-width="5" stroke-linecap="round"/></svg>`;
-
-  const logoMark = `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="32" fill="#fbe6ee"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#e692b3" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#c45a85"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#3f74bd" stroke-width="5" stroke-linecap="round"/></svg>`;
-  function langSwitch() {
-    return `<div class="lang-switch">${["en", "sw"].map((l) => `<button data-lang="${l}" class="${S.settings.lang === l ? "on" : ""}">${l.toUpperCase()}</button>`).join("")}</div>`;
-  }
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-lang]");
-    if (b) { S.settings.lang = b.dataset.lang; save(); render(); }
-  });
-
-  function viewWelcome() {
-    const s = S.settings;
-    const choice = (h, i, title, sub, pink) => `<button data-go="${h}"><span class="avatar ${pink ? "" : "b"}">${ic(i)}</span><span><b>${title}</b></span>${ic("chev")}</button>`;
-    if (sb) return `<div class="welcome">${logo}<div style="margin-bottom:18px">${langSwitch()}</div>
-      <h1>${t("welcome")}</h1><p>${t("welcomeText")}</p>
-      <div class="choice">
-        ${choice("auth/join", "heart", t("iAmMember"), t("memberSub"), true)}
-        ${choice("auth/login", "book", t("iAmAdmin"), t("adminSub"))}
-        ${choice("auth/new", "spark", t("newGroup"), t("newGroupSub"), true)}
-      </div>
-      <div class="or">${t("or") || "·"}</div>
-      <button class="btn ghost block" id="demo">${t("demo")}</button></div>`;
-    return `<div class="welcome">${logo}<div style="margin-bottom:18px">${langSwitch()}</div>
-      <h1>${t("welcome")}</h1><p>${t("welcomeText")}</p>
-      <form id="wf" class="card">
-        <div class="field"><label>${t("groupName")}</label><input type="text" name="groupName" required placeholder="Wanawake Imara"></div>
-        <div class="grid2">
-          <div class="field"><label>${t("sharePrice")}</label><input type="number" name="sharePrice" value="${s.sharePrice}" min="0"></div>
-          <div class="field"><label>${t("socialFee")}</label><input type="number" name="socialFee" value="${s.socialFee}" min="0"></div>
-        </div>
-        <button class="btn block" type="submit">${t("start")}</button>
-      </form>
-      <button class="btn ghost block" id="demo">${t("demo")}</button></div>`;
-  }
+  /* ================= Welcome, setup, auth, lock ================= */
+  const logo = `<svg class="logo" viewBox="0 0 120 120"><rect width="120" height="120" rx="32" fill="#fde6ef"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#e2337a" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#e2337a"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#1f3a5f" stroke-width="5" stroke-linecap="round"/></svg>`;
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
 
+  function viewWelcome() {
+    const choice = (h, i, title) => `<button data-go="${h}"><span class="avatar">${ic(i)}</span><span><b>${title}</b></span>${ic("chev")}</button>`;
+    return `<div class="welcome">${logo}<h1>Ladies <em class="pk">Kikoba</em></h1><p>Contributions, loans and Jamii, all in one place.</p>
+      <div class="choice">
+        ${sb ? choice("auth/login", "key", "Sign in") : ""}
+        ${sb ? choice("auth/join", "heart", "First time? Set my password") : ""}
+        ${choice(sb ? "auth/new" : "setup", "book", "Treasurer: set up the group")}
+      </div></div>`;
+  }
+  function bindWelcome() {}
+
+  const setupFields = (s) => `
+    <div class="field"><label>Group name</label><input type="text" name="groupName" required value="${esc(s.groupName || "Ladies Kikoba")}"></div>
+    <div class="field"><label>Opening balances as at</label><input type="date" name="openingDate" value="${s.openingDate}"><div class="hint">Tracking starts the month after this date.</div></div>
+    <div class="grid2"><div class="field"><label>Bank balance (TSh)</label><input type="number" name="openingBank" value="${s.openingBank || ""}" required></div>
+    <div class="field"><label>Jamii fund balance (TSh)</label><input type="number" name="openingJamii" value="${s.openingJamii || ""}"></div></div>`;
+  function readSetup(f) { const s = S.settings; s.groupName = String(f.get("groupName")).trim(); s.openingDate = f.get("openingDate") || s.openingDate; s.openingBank = num(f.get("openingBank")); s.openingJamii = num(f.get("openingJamii")); }
+  function viewSetup() {
+    return `<div class="topbar"><a class="icon-btn" href="#/home" aria-label="Back">${ic("back")}</a><h1>Set up the group</h1></div>
+      <form id="sf" class="card">${setupFields(S.settings)}<button class="btn block" type="submit">Continue</button></form>
+      <div class="note">Already have a backup file? Set up first, then load it under More, Settings.</div>`;
+  }
+  function bindSetup() { document.getElementById("sf").onsubmit = (e) => { e.preventDefault(); readSetup(new FormData(e.target)); save(); go("home"); render(); }; }
+
   function viewAuth(mode) {
-    const s = S.settings;
-    const phone = `<div class="field"><label>${t(mode === "new" ? "yourPhone" : "phone")}</label><input type="tel" name="phone" required placeholder="07xx xxx xxx" autocomplete="username"></div>`;
-    const pinF = (name, label) => `<div class="field"><label>${label}</label><input type="password" name="${name}" inputmode="numeric" maxlength="6" required autocomplete="${name === "pin" && mode === "login" ? "current-password" : "new-password"}"></div>`;
-    let body = "", title = "", foot = "";
+    const phone = `<div class="field"><label>Phone number</label><input type="tel" name="phone" required placeholder="07xx xxx xxx" autocomplete="username"></div>`;
+    const pw = (name, label, ac) => `<div class="field"><label>${label}</label><input type="password" name="${name}" required minlength="6" autocomplete="${ac}"></div>`;
+    let title, body, foot = "", btn;
     if (mode === "join") {
-      title = t("iAmMember");
-      body = phone + `<div class="field"><label>${t("joinCode")}</label><input type="text" name="code" inputmode="numeric" maxlength="6" required></div>` + `<div class="grid2">${pinF("pin", t("pinNew"))}${pinF("pin2", t("pinAgain"))}</div>`;
-      foot = `<a href="#/auth/login" class="muted" style="font-weight:600;font-size:14px">${t("haveAccount")}</a>`;
+      title = "Set your password";
+      body = phone + `<div class="field"><label>Join code from the treasurer</label><input type="text" name="code" inputmode="numeric" maxlength="6" required></div>` + pw("pw", "New password (6+ characters)", "new-password") + pw("pw2", "Repeat password", "new-password");
+      foot = `<a href="#/auth/login">Already set up? Sign in</a>`; btn = "Create my login";
     } else if (mode === "new") {
-      title = t("newGroup");
-      body = `<div class="field"><label>${t("groupName")}</label><input type="text" name="groupName" required placeholder="Wanawake Imara"></div>
-        <div class="grid2"><div class="field"><label>${t("sharePrice")}</label><input type="number" name="sharePrice" value="${s.sharePrice}" min="0"></div>
-        <div class="field"><label>${t("socialFee")}</label><input type="number" name="socialFee" value="${s.socialFee}" min="0"></div></div>` +
-        phone + `<div class="grid2">${pinF("pin", t("pinNew"))}${pinF("pin2", t("pinAgain"))}</div>`;
+      title = "Set up the group";
+      body = setupFields(S.settings) + `<h3 class="mt">Treasurer login</h3>` + phone + pw("pw", "Password (6+ characters)", "new-password") + pw("pw2", "Repeat password", "new-password");
+      btn = "Create group";
     } else {
-      title = t("login");
-      body = phone + pinF("pin", t("pin6"));
-      foot = `<a href="#/auth/join" class="muted" style="font-weight:600;font-size:14px">${t("firstTime")}</a>`;
+      title = "Sign in"; body = phone + pw("pw", "Password", "current-password");
+      foot = `<a href="#/auth/join">First time? Use your join code</a>`; btn = "Sign in";
     }
-    return `<div class="topbar"><a class="icon-btn" href="#/home" aria-label="back">${ic("back")}</a><h1></h1>${langSwitch()}</div>
-      <div class="welcome" style="padding-top:0">${logo}<h1 style="font-size:26px;margin-bottom:22px">${title}</h1>
-      <form id="af" class="card" novalidate>${body}<div class="err" id="aerr"></div>
-      <button class="btn block" type="submit">${mode === "join" ? t("register") : mode === "new" ? t("start") : t("login")}</button></form>
-      <div style="text-align:center">${foot}</div></div>`;
+    return `<div class="topbar"><a class="icon-btn" href="#/home" aria-label="Back">${ic("back")}</a><h1>${title}</h1></div>
+      <form id="af" class="card" novalidate>${body}<div class="err" id="aerr"></div><button class="btn block" type="submit">${btn}</button></form>
+      <div class="center-link">${foot}</div>`;
   }
   function bindAuth(mode) {
-    const f = document.getElementById("af"); const err = document.getElementById("aerr");
+    const f = document.getElementById("af"), err = document.getElementById("aerr");
     f.onsubmit = async (e) => {
       e.preventDefault(); err.textContent = "";
       if (!f.checkValidity()) { f.reportValidity(); return; }
-      const d = new FormData(f); const phone = d.get("phone"); const pin = String(d.get("pin") || "");
-      if (!/^\d{6}$/.test(pin)) { err.textContent = t("pinShort"); return; }
-      if (d.get("pin2") != null && d.get("pin2") !== pin) { err.textContent = t("pinMismatch"); return; }
-      const btn = f.querySelector("button[type=submit]"); const label = btn.textContent; btn.disabled = true; btn.textContent = t("wait");
+      const d = new FormData(f), phone = d.get("phone"), pw = String(d.get("pw") || "");
+      if (pw.length < 6) { err.textContent = "Password needs at least 6 characters"; return; }
+      if (d.get("pw2") != null && d.get("pw2") !== pw) { err.textContent = "The passwords do not match"; return; }
+      const btn = f.querySelector("button[type=submit]"), label = btn.textContent; btn.disabled = true; btn.textContent = "Please wait";
       try {
-        if (mode === "new") {
-          S.settings.groupName = String(d.get("groupName")).trim(); S.settings.sharePrice = num(d.get("sharePrice")); S.settings.socialFee = num(d.get("socialFee"));
-          await goOnline(phone, pin); save(true);
-        } else if (mode === "join") {
-          await signUpOrIn(phone, pin);
+        if (mode === "new") { readSetup(d); await goOnline(phone, pw); save(true); }
+        else if (mode === "join") {
+          await signUpOrIn(phone, pw);
           const { error } = await sb.rpc("claim_member", { p_phone: normPhone(phone), p_code: String(d.get("code")).trim() });
           if (error) { await sb.auth.signOut(); throw error; }
           const { data } = await sb.auth.getUser(); await resolveAccess(data.user);
-        } else {
-          const user = await signIn(phone, pin); await resolveAccess(user);
-        }
-        unlocked = true; sessionStorage.setItem(UNLOCK_KEY, "1");
-        go(C.role === "member" ? "me" : "home"); render();
+        } else { await resolveAccess(await signIn(phone, pw)); }
+        unlocked = true; sessionStorage.setItem(UNLOCK_KEY, "1"); go("home"); render();
       } catch (ex) {
         if (mode === "new") S.settings.groupName = "";
-        err.textContent = authError(ex, mode === "join" ? "badCode" : "badLogin");
+        err.textContent = authError(ex, mode === "join" ? "Phone number or join code is wrong" : null);
         btn.disabled = false; btn.textContent = label;
       }
     };
   }
 
-  function bindWelcome() {
-    const demo = document.getElementById("demo");
-    if (demo) demo.onclick = () => { S = demoData(S.settings.lang); save(); go("home"); render(); };
-    if (!document.getElementById("wf")) return;
-    document.getElementById("wf").onsubmit = (e) => {
-      e.preventDefault(); const f = new FormData(e.target);
-      S.settings.groupName = f.get("groupName").trim(); S.settings.sharePrice = num(f.get("sharePrice")); S.settings.socialFee = num(f.get("socialFee"));
-      save(); go("home"); render();
-    };
-  }
-
   function viewLock() {
-    return `<div class="lock">${logo}<h2>${esc(S.settings.groupName)}</h2><p class="muted">${t("enterPin")}</p>
-      <div class="dots" id="dots">${"<i></i>".repeat(4)}</div>
+    return `<div class="lock">${logo}<h2>${esc(S.settings.groupName)}</h2><p class="muted">Enter PIN</p><div class="dots" id="dots">${"<i></i>".repeat(4)}</div>
       <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "⌫"].map((k) => `<button class="${k === "" ? "blank" : ""}" data-k="${k}">${k}</button>`).join("")}</div></div>`;
   }
   function bindLock() {
-    let code = "";
-    const dots = document.getElementById("dots");
+    let code = ""; const dots = document.getElementById("dots");
     const paint = () => dots.querySelectorAll("i").forEach((d, i) => d.classList.toggle("f", i < code.length));
     document.querySelector(".keypad").onclick = (e) => {
       const k = e.target.dataset.k; if (k == null || k === "") return;
       code = k === "⌫" ? code.slice(0, -1) : (code + k).slice(0, 4); paint();
       if (code.length === 4) {
         if (code === S.settings.pin) { unlocked = true; sessionStorage.setItem(UNLOCK_KEY, "1"); render(); }
-        else { dots.classList.remove("shake"); void dots.offsetWidth; dots.classList.add("shake"); toast(t("wrongPin")); code = ""; setTimeout(paint, 300); }
+        else { dots.classList.remove("shake"); void dots.offsetWidth; dots.classList.add("shake"); toast("Wrong PIN"); code = ""; setTimeout(paint, 300); }
       }
     };
   }
 
   /* ================= Home ================= */
   function viewHome() {
-    const T = totals();
-    const active = S.members.filter((m) => m.active !== false).length;
-    const recent = [...S.meetings].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+    const g = groupTotals();
+    const active = S.members.filter((m) => m.active !== false);
+    const last = [...S.months].sort((a, b) => b.month.localeCompare(a.month))[0];
+    const attention = S.loans.filter((l) => !l.closed && ["behind", "overdue"].includes(loanStatus(l)));
+    const steps = [
+      [S.members.length >= 2, "Add members and their balances", "members"],
+      [S.loans.some((l) => l.opening) || S.months.length > 0, "Add current loans", "loans"],
+      [S.months.length > 0, "Record the first month", "month/new"]
+    ];
+    const setup = steps.every((s) => s[0]) ? "" : `<div class="card setup"><h3>Getting started</h3>${steps.map(([done, label, h], i) => `<a class="step ${done ? "done" : ""}" href="#/${h}"><span>${done ? ic("check") : i + 1}</span>${label}${ic("chev")}</a>`).join("")}</div>`;
     return `
       <div class="hero">
-        <div class="hero-top"><div><div class="date">${longDate()}</div><h1 class="gname">${styledName(S.settings.groupName)}</h1></div>${langSwitch()}</div>
+        <div class="hero-top"><div><div class="date">${longDate()}</div><h1 class="gname">${styledName(S.settings.groupName)}</h1></div><a class="icon-btn ghosty" href="#/settings" aria-label="Settings">${ic("cog")}</a></div>
         <div class="hero-rule"></div>
-        <div class="head"><div class="eyebrow">${t("cashBox")}</div>${syncPill()}</div>
-        <div class="big">${bigMoney(T.cash)}</div>
+        <div class="head"><div class="eyebrow">Bank balance</div>${syncPill()}</div>
+        <div class="big">${bigMoney(g.bank)}</div>
         <div class="split">
-          <div><small>${t("loanFund")}</small><b>${money(T.loanFund)}</b></div>
-          <div><small>${t("socialFund")}</small><b>${money(T.socialFund)}</b></div>
+          <div><small>Loans out</small><b>${money(g.principalOut + g.emergOut)}</b></div>
+          <div><small>Jamii fund</small><b>${money(g.jamii)}</b></div>
         </div>
       </div>
+      ${setup}
       <div class="quick">
-        <a href="#/meeting/new" class="primary"><span>${ic("cal")}</span>${t("startMeeting")}</a>
-        <a href="#" data-act="addMember"><span>${ic("plus")}</span>${t("addMember")}</a>
-        <a href="#" data-act="newLoan"><span>${ic("coins")}</span>${t("newLoan")}</a>
+        <a href="#/month/new"><span>${ic("cal")}</span>Record month</a>
+        <a href="#" data-act="newLoan"><span>${ic("coins")}</span>New loan</a>
+        <a href="#/report/${last ? last.month : "latest"}"><span>${ic("doc")}</span>Month report</a>
       </div>
       <div class="stats">
-        <div class="stat"><div class="ic">${ic("users")}</div><small>${t("activeMembers")}</small><b>${active}</b></div>
-        <div class="stat"><div class="ic">${ic("piggy")}</div><small>${t("sharesBought")}</small><b>${T.sharesN}</b></div>
-        <div class="stat p"><div class="ic">${ic("coins")}</div><small>${t("loansOut")}</small><b>${money(T.outstanding)}</b></div>
-        <div class="stat p"><div class="ic">${ic("alert")}</div><small>${t("unpaidFines")}</small><b>${money(T.finesUnpaid)}</b></div>
+        <div class="stat"><div class="ic">${ic("users")}</div><small>Members</small><b>${active.length}</b></div>
+        <div class="stat"><div class="ic">${ic("piggy")}</div><small>Contributions</small><b>${short(g.contributions)}</b></div>
+        <div class="stat"><div class="ic">${ic("bolt")}</div><small>Interest earned</small><b>${short(g.interestAll)}</b></div>
+        <div class="stat p"><div class="ic">${ic("alert")}</div><small>Unpaid fines</small><b>${money(g.unpaidFines)}</b></div>
       </div>
-      <div class="section-title"><h2>${t("recent")}</h2><a href="#/meetings">${t("seeAll")}</a></div>
-      ${recent.length ? `<div class="list">${recent.map(meetingRow).join("")}</div>` : empty(t("noMeetings"), "cal")}`;
-  }
-  function longDate() {
-    try { return new Date().toLocaleDateString(S.settings.lang === "sw" ? "sw-TZ" : "en-GB", { weekday: "long", day: "numeric", month: "long" }); }
-    catch (e) { return fdate(today()); }
-  }
-  // Last word of the name in pink: "Wanawake <em>Imara</em>"
-  function styledName(n) {
-    const w = String(n || "").trim().split(/\s+/);
-    if (w.length < 2) return esc(n);
-    return esc(w.slice(0, -1).join(" ")) + " <em>" + esc(w[w.length - 1]) + "</em>";
+      ${attention.length ? `<div class="section-title"><h2>Needs attention</h2><a href="#/loans">All loans</a></div><div class="list">${attention.map(loanRow).join("")}</div>` : ""}
+      <div class="section-title"><h2>Recent months</h2><a href="#/months">See all</a></div>
+      ${S.months.length ? `<div class="list">${[...S.months].sort((a, b) => b.month.localeCompare(a.month)).slice(0, 3).map(monthRow).join("")}</div>` : empty("No months recorded yet. Tracking starts in " + monthLabel(nextMonth(S.settings.openingDate.slice(0, 7))) + ".", "cal")}`;
   }
 
   /* ================= Members ================= */
   function memberRow(m) {
-    const sh = memberShares(m.id); const bal = memberLoanBal(m.id);
-    const role = m.role && m.role !== "member" ? ` · ${t("r_" + m.role)}` : "";
-    return `<a class="row" href="#/member/${m.id}" data-name="${esc(m.name.toLowerCase())}">
-      <div class="avatar ${m.role && m.role !== "member" ? "b" : ""}">${esc(initials(m.name))}</div>
-      <div class="main"><div class="title">${esc(m.name)}</div><div class="meta">${t("ofShares", { n: sh.n })}${role}${m.active === false ? " · " + t("inactive") : ""}</div></div>
-      <div class="end">${money(sh.v)}${bal ? `<small class="bad-t">${t("balance")} ${money(bal)}</small>` : ""}</div></a>`;
+    const t = memberTotals(m.id);
+    return `<a class="row" href="#/member/${m.id}" data-name="${esc(m.name.toLowerCase())}"><div class="avatar">${esc(initials(m.name))}</div>
+      <div class="main"><div class="title">${esc(m.name)}</div><div class="meta">Shares ${money(t.shares)}${m.role ? " · " + esc(m.role) : ""}${m.active === false ? " · Left" : ""}</div></div>
+      <div class="end">${t.principal >= 1 ? `<span class="bad-t">${money(t.principal)}</span><small>loan</small>` : `<small>No loan</small>`}</div></a>`;
   }
   function viewMembers() {
-    const list = [...S.members].sort((a, b) => (a.active === false) - (b.active === false) || a.name.localeCompare(b.name));
-    return topbar(t("members"), null, `<button class="icon-btn" data-act="addMember" aria-label="add">${ic("plus")}</button>`) +
-      (list.length ? `<div class="search">${ic("search")}<input type="text" id="q" placeholder="${t("search")}"></div><div class="list" id="mlist">${list.map(memberRow).join("")}</div>`
-        : empty(t("noMembers"), "users") + `<button class="btn block" data-act="addMember">${ic("plus")}${t("addMember")}</button>`);
+    const list = [...S.members].sort((a, b) => (a.active === false) - (b.active === false) || byName(a, b));
+    return topbar("Members", null, `<button class="icon-btn" data-act="addMember" aria-label="Add">${ic("plus")}</button>`) +
+      (list.length ? `<div class="search">${ic("search")}<input type="text" id="q" placeholder="Search members"></div><div class="list" id="mlist">${list.map(memberRow).join("")}</div>`
+        : empty("Add the members with what each has contributed so far.", "users") + `<button class="btn block" data-act="addMember">${ic("plus")}Add member</button>`);
   }
   function bindSearch() {
     const q = document.getElementById("q"); if (!q) return;
     q.oninput = () => { const v = q.value.toLowerCase(); document.querySelectorAll("#mlist .row").forEach((r) => (r.style.display = r.dataset.name.includes(v) ? "" : "none")); };
   }
-
-  function memberStatementText(m) {
-    const sh = memberShares(m.id);
-    const lines = [`*${S.settings.groupName}*`, `${t("statement")}: ${m.name}`, `${t("date")}: ${fdate(today())}`, "",
-      `${t("shares")}: ${sh.n} (${money(sh.v)})`, `${t("social")}: ${money(memberSocial(m.id))}`,
-      `${t("loansOut")}: ${money(memberLoanBal(m.id))}`, `${t("unpaidFines")}: ${money(memberUnpaidFines(m.id))}`];
-    return lines.join("\n");
-  }
-
   function viewMember(id) {
-    const m = member(id); if (!m) return topbar(t("members"), "members") + empty(t("noData"));
-    const sh = memberShares(id); const lim = loanLimit(id);
-    const loans = S.loans.filter((l) => l.memberId === id).sort((a, b) => b.date.localeCompare(a.date));
+    const m = member(id); if (!m) return topbar("Members", "members") + empty("Member not found");
+    const t = memberTotals(id);
+    const loans = S.loans.filter((l) => l.memberId === id && !l.closed).sort((a, b) => b.date.localeCompare(a.date));
+    const past = S.loans.filter((l) => l.memberId === id && l.closed).sort((a, b) => b.date.localeCompare(a.date));
     const fines = S.fines.filter((f) => f.memberId === id).sort((a, b) => b.date.localeCompare(a.date));
-    const history = [...S.meetings].filter((mt) => mt.entries[id]).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
-    return topbar("", "members", `<button class="icon-btn" data-act="editMember" data-id="${id}" aria-label="edit">${ic("edit")}</button>`) + `
-      <div class="card pink profile">
-        <div class="avatar lg">${esc(initials(m.name))}</div>
-        <h2>${esc(m.name)}</h2>
-        <div class="muted">${t("r_" + (m.role || "member"))}${m.active === false ? " · " + t("inactive") : ""}</div>
-        ${m.phone ? `<div class="mt"><a href="tel:${esc(m.phone)}">${esc(m.phone)}</a></div>` : ""}
+    const months = [...S.months].filter((mt) => mt.entries[id]).sort((a, b) => b.month.localeCompare(a.month)).slice(0, 12);
+    return topbar("", "members", `<button class="icon-btn" data-act="editMember" data-id="${id}" aria-label="Edit">${ic("edit")}</button>`) + `
+      <div class="hero">
+        <div class="hero-top"><div><div class="date">${esc(m.role || "Member")}${m.phone ? " · " + esc(prettyPhone(m.phone)) : ""}</div><h1 class="gname">${styledName(m.name)}</h1></div></div>
+        <div class="hero-rule"></div>
+        <div class="eyebrow">Total contributions</div>
+        <div class="big">${bigMoney(t.total)}</div>
+        <div class="split"><div><small>Loan balance</small><b>${money(t.principal)}</b></div><div><small>Can borrow up to</small><b>${money(loanLimit(id))}</b></div></div>
       </div>
-      <div class="stats">
-        <div class="stat p"><div class="ic">${ic("piggy")}</div><small>${t("savings")}</small><b>${money(sh.v)}</b><div class="muted" style="font-size:13px">${t("ofShares", { n: sh.n })}</div></div>
-        <div class="stat"><div class="ic">${ic("heart")}</div><small>${t("social")}</small><b>${money(memberSocial(id))}</b></div>
-        <div class="stat p"><div class="ic">${ic("coins")}</div><small>${t("loansOut")}</small><b>${money(memberLoanBal(id))}</b><div class="muted" style="font-size:13px">${t("maxLoan", { x: money(lim) })}</div></div>
-        <div class="stat"><div class="ic">${ic("alert")}</div><small>${t("unpaidFines")}</small><b>${money(memberUnpaidFines(id))}</b></div>
-      </div>
-      <div class="btn-row"><button class="btn" data-act="newLoan" data-id="${id}">${ic("coins")}${t("newLoan")}</button>
-        <button class="btn ghost" data-act="waMember" data-id="${id}">${ic("wa")}${t("shareWA")}</button></div>
-      <div class="section-title"><h2>${t("loans")}</h2></div>
-      ${loans.length ? `<div class="list">${loans.map(loanRow).join("")}</div>` : empty(t("noLoans"), "coins")}
-      <div class="section-title"><h2>${t("fines")}</h2></div>
-      ${fines.length ? `<div class="list">${fines.map(fineRow).join("")}</div>` : empty(t("noFines"), "heart")}
-      <div class="section-title"><h2>${t("contributions")}</h2></div>
-      ${history.length ? `<div class="list">${history.map((mt) => { const e = mt.entries[id]; return `<a class="row" href="#/meeting/${mt.id}"><div class="main"><div class="title">${fdate(mt.date)}</div><div class="meta">${t(e.att === "p" ? "present" : e.att === "l" ? "late" : "absent")}</div></div><div class="end">${e.shares || 0} ${t("sharesShort")}<small>${e.social ? t("social") + " ✓" : ""}</small></div></a>`; }).join("")}</div>` : empty(t("noMeetings"), "cal")}
-      ${loginCard(m)}
-      <div class="card"><div class="kv"><span>${t("kin")}</span><b>${esc(m.kin || "-")}</b></div>
-      <div class="kv"><span>${t("joined")}</span><b>${fdate(m.joined)}</b></div></div>`;
+      <div class="card"><div class="kv"><span>Annual contribution</span><b>${money(t.annual)}</b></div><div class="kv"><span>Shares (hisa)</span><b>${money(t.shares)}</b></div>
+        <div class="kv"><span>Jamii</span><b>${money(t.jamii)}</b></div><div class="kv"><span>Fines paid</span><b>${money(t.fines)}</b></div>
+        <div class="kv"><span>Interest paid</span><b>${money(t.interest)}</b></div>${t.unpaidFines ? `<div class="kv"><span>Unpaid fines</span><b class="bad-t">${money(t.unpaidFines)}</b></div>` : ""}</div>
+      <div class="btn-row"><button class="btn" data-act="newLoan" data-id="${id}">${ic("coins")}New loan</button><button class="btn ghost" data-act="pastLoan" data-id="${id}">${ic("book")}Add past loan</button></div>
+      <div class="section-title"><h2>Current loans</h2><a href="#" data-act="existingLoan" data-id="${id}">Add existing</a></div>
+      ${loans.length ? `<div class="list">${loans.map(loanRow).join("")}</div>` : empty("No current loans.", "coins")}
+      ${past.length ? `<div class="section-title"><h2>Past loans</h2></div><div class="list">${past.map(loanRow).join("")}</div>` : ""}
+      <div class="section-title"><h2>Monthly contributions</h2></div>
+      ${months.length ? `<div class="list">${months.map((mt) => { const e = mt.entries[id]; return `<a class="row" href="#/month/${mt.id}">${dblock(mt.month)}<div class="main"><div class="title">${money(num(e.shares))}</div><div class="meta">Jamii ${money(num(e.jamii))}</div></div><div class="end">${num(e.repay) + num(e.erepay) ? money(num(e.repay) + num(e.erepay)) + "<small>repaid</small>" : ""}</div></a>`; }).join("")}</div>` : empty("Nothing recorded since " + fdate(S.settings.openingDate) + ".", "cal")}
+      ${fines.length ? `<div class="section-title"><h2>Fines</h2></div><div class="list">${fines.map(fineRow).join("")}</div>` : ""}
+      ${loginCard(m)}`;
   }
   function loginCard(m) {
     if (!isAdmin()) return "";
-    if (!normPhone(m.phone)) return `<div class="section-title"><h2>${t("inviteTitle")}</h2></div><div class="note">${t("needPhone")}</div>`;
-    const had = !!m.code; const code = ensureCode(m);
-    if (!had) setTimeout(schedulePush, 0);
-    return `<div class="section-title"><h2>${t("inviteTitle")}</h2></div>
-      <div class="card blue"><p class="muted" style="margin:0;font-size:14px">${t("inviteText", { x: esc(m.name.split(" ")[0]) })}</p>
-      <div class="code">${code}</div>
-      <div class="btn-row"><button class="btn blue" data-act="waInvite" data-id="${m.id}">${ic("wa")}${t("sendInvite")}</button>
-      ${m.role && m.role !== "member" ? `<button class="btn ghost" data-act="makeAdmin" data-id="${m.id}">${ic("key")}${t("makeAdmin")}</button>` : ""}</div></div>`;
+    if (!normPhone(m.phone)) return `<div class="section-title"><h2>Login</h2></div><div class="note">Add her phone number so she can sign in.</div>`;
+    const had = !!m.code, code = ensureCode(m); if (!had) setTimeout(schedulePush, 0);
+    return `<div class="section-title"><h2>Login</h2></div><div class="card blue"><p class="muted nomargin">Join code for ${esc(first(m.name))}. She uses it once with her phone number to set a password.</p>
+      <div class="code">${code}</div><div class="btn-row"><button class="btn" data-act="waInvite" data-id="${m.id}">${ic("wa")}Send on WhatsApp</button>
+      <button class="btn ghost" data-act="makeAdmin" data-id="${m.id}">${ic("key")}Make admin</button></div></div>`;
   }
-
   function memberForm(m) {
-    m = m || { role: "member", joined: today(), active: true };
-    const roles = ["member", "chair", "secretary", "treasurer", "keyholder"];
-    openSheet(m.id ? t("edit") : t("addMember"), `
-      <div class="field"><label>${t("name")}</label><input type="text" name="name" required value="${esc(m.name || "")}"></div>
-      <div class="field"><label>${t("phone")}</label><input type="tel" name="phone" value="${esc(m.phone || "")}" placeholder="07xx xxx xxx"></div>
-      <div class="grid2">
-        <div class="field"><label>${t("role")}</label><select name="role">${roles.map((r) => `<option value="${r}" ${m.role === r ? "selected" : ""}>${t("r_" + r)}</option>`).join("")}</select></div>
-        <div class="field"><label>${t("joined")}</label><input type="date" name="joined" value="${m.joined || today()}"></div>
-      </div>
-      <div class="field"><label>${t("kin")} <span class="muted">(${t("optional")})</span></label><input type="text" name="kin" value="${esc(m.kin || "")}"></div>
-      ${m.id ? `<div class="field"><label>${t("status")}</label><select name="active"><option value="1" ${m.active !== false ? "selected" : ""}>${t("stillActive")}</option><option value="0" ${m.active === false ? "selected" : ""}>${t("inactive")}</option></select></div>` : ""}
-    `, (f) => {
-      const data = { name: f.get("name").trim(), phone: f.get("phone").trim(), role: f.get("role"), joined: f.get("joined"), kin: f.get("kin").trim(), active: f.get("active") !== "0" };
+    const isNew = !m; m = m || { open: { annual: S.settings.annualFee }, active: true };
+    const o = m.open || {};
+    openSheet(isNew ? "Add member" : "Edit member", `
+      <div class="field"><label>Full name</label><input type="text" name="name" required value="${esc(m.name || "")}"></div>
+      <div class="grid2"><div class="field"><label>Phone</label><input type="tel" name="phone" value="${esc(m.phone || "")}" placeholder="07xx xxx xxx"></div>
+      <div class="field"><label>Role</label><select name="role">${["", "Chairperson", "Secretary", "Treasurer"].map((r) => `<option value="${r}" ${m.role === r ? "selected" : ""}>${r || "Member"}</option>`).join("")}</select></div></div>
+      <h3 class="mt">Balances as at ${fdate(S.settings.openingDate)}</h3>
+      <div class="grid2"><div class="field"><label>Annual contribution</label><input type="number" name="annual" value="${o.annual ?? ""}"></div>
+      <div class="field"><label>Shares (hisa) to date</label><input type="number" name="shares" value="${o.shares ?? ""}"></div></div>
+      <div class="grid2"><div class="field"><label>Jamii to date</label><input type="number" name="jamii" value="${o.jamii ?? ""}"></div>
+      <div class="field"><label>Fines paid to date</label><input type="number" name="fines" value="${o.fines ?? ""}"></div></div>
+      <div class="field"><label>Interest paid to date</label><input type="number" name="interest" value="${o.interest ?? ""}"></div>
+      ${isNew ? "" : `<div class="field"><label>Status</label><select name="active"><option value="1" ${m.active !== false ? "selected" : ""}>Active</option><option value="0" ${m.active === false ? "selected" : ""}>Left the group</option></select></div>`}`,
+    (f) => {
+      const data = { name: titleCase(String(f.get("name")).trim()), phone: String(f.get("phone")).trim(), role: f.get("role"), active: f.get("active") !== "0",
+        open: { annual: num(f.get("annual")), shares: num(f.get("shares")), jamii: num(f.get("jamii")), fines: num(f.get("fines")), interest: num(f.get("interest")) } };
       if (!data.name) return false;
-      if (m.id) Object.assign(member(m.id), data); else S.members.push(Object.assign({ id: uid() }, data));
-      save(); toast(t("saved")); render();
-    }, m.id ? () => {
-      if (S.loans.some((l) => l.memberId === m.id) || S.meetings.some((mt) => mt.entries[m.id])) { // keep history, mark inactive instead
-        member(m.id).active = false; save(); render(); return;
-      }
+      if (isNew) S.members.push(Object.assign({ id: uid() }, data)); else Object.assign(member(m.id), data);
+      save(); toast("Saved"); render();
+    }, isNew ? null : () => {
+      if (S.loans.some((l) => l.memberId === m.id) || S.months.some((mt) => mt.entries[m.id])) { member(m.id).active = false; save(); render(); return; }
       S.members = S.members.filter((x) => x.id !== m.id); save(); go("members");
-    } : null);
+    });
   }
 
-  /* ================= Meetings ================= */
-  function meetingTotals(mt) {
-    let shares = 0, sharesV = 0, social = 0, present = 0;
-    for (const id in mt.entries) { const e = mt.entries[id]; shares += e.shares || 0; sharesV += (e.shares || 0) * (mt.sharePrice || S.settings.sharePrice); social += e.social || 0; if (e.att !== "a") present++; }
-    const repay = S.repayments.filter((r) => r.meetingId === mt.id).reduce((a, r) => a + r.amount, 0);
-    return { shares, sharesV, social, repay, present, total: sharesV + social + repay };
+  /* ================= Monthly contributions ================= */
+  function dblock(ym) { return `<div class="dblock"><b>${monthShort(ym)}</b><small>${ym.slice(0, 4)}</small></div>`; }
+  function monthTotals(mt) {
+    let shares = 0, jamii = 0, repay = 0, n = 0;
+    for (const id in mt.entries) { const e = mt.entries[id]; shares += num(e.shares); jamii += num(e.jamii); repay += num(e.repay) + num(e.erepay); if (num(e.shares) > 0) n++; }
+    return { shares, jamii, repay, n, total: shares + jamii + repay };
   }
-  function meetingRow(mt) {
-    const x = meetingTotals(mt);
-    const d = new Date(mt.date + "T00:00:00");
-    let mon = ""; try { mon = d.toLocaleDateString(S.settings.lang === "sw" ? "sw-TZ" : "en-GB", { month: "short" }); } catch (e) {}
-    return `<a class="row" href="#/meeting/${mt.id}"><div class="dblock"><b>${d.getDate()}</b><small>${esc(mon)}</small></div>
-      <div class="main"><div class="title">${t("presentN", { n: x.present })}</div><div class="meta">${t("ofShares", { n: x.shares })} · ${d.getFullYear()}</div></div>
-      <div class="end">${money(x.total)}</div></a>`;
+  function monthRow(mt) {
+    const x = monthTotals(mt);
+    return `<a class="row" href="#/month/${mt.id}">${dblock(mt.month)}<div class="main"><div class="title">${monthLabel(mt.month)}</div><div class="meta">${x.n} contributed · shares ${short(x.shares)}</div></div><div class="end">${money(x.total)}</div></a>`;
   }
-  function viewMeetings() {
-    const list = [...S.meetings].sort((a, b) => b.date.localeCompare(a.date));
-    return topbar(t("meetings"), null, `<a class="icon-btn" href="#/meeting/new" aria-label="new">${ic("plus")}</a>`) +
-      `<a class="btn block" href="#/meeting/new" style="margin-bottom:16px">${ic("cal")}${t("newMeeting")}</a>` +
-      (list.length ? `<div class="list">${list.map(meetingRow).join("")}</div>` : empty(t("noMeetings"), "cal"));
+  function viewMonths() {
+    const list = [...S.months].sort((a, b) => b.month.localeCompare(a.month));
+    return topbar("Monthly", null, `<a class="icon-btn" href="#/month/new" aria-label="New">${ic("plus")}</a>`) +
+      `<a class="btn block" href="#/month/new" style="margin-bottom:16px">${ic("cal")}Record a month</a>` +
+      (list.length ? `<div class="list">${list.map(monthRow).join("")}</div>` : empty("Each month, record what every member brought: hisa, Jamii and loan repayments.", "cal"));
   }
 
   let draft = null;
-  function viewMeetingForm(id) {
-    const existing = S.meetings.find((m) => m.id === id);
-    const active = S.members.filter((m) => m.active !== false || (existing && existing.entries[m.id])).sort((a, b) => a.name.localeCompare(b.name));
-    if (!S.members.length) return topbar(t("newMeeting"), "meetings") + empty(t("noMembers"), "users") + `<button class="btn block" data-act="addMember">${ic("plus")}${t("addMember")}</button>`;
-    draft = existing ? JSON.parse(JSON.stringify(existing)) : { id: null, date: today(), notes: "", sharePrice: S.settings.sharePrice, entries: {} };
-    draft.repay = {};
-    if (existing) for (const r of S.repayments.filter((r) => r.meetingId === existing.id)) {
-      const l = S.loans.find((x) => x.id === r.loanId); if (l) draft.repay[l.memberId] = (draft.repay[l.memberId] || 0) + r.amount;
-    }
-    for (const m of active) if (!draft.entries[m.id]) draft.entries[m.id] = { att: "p", shares: 1, social: S.settings.socialFee };
-    const rows = active.map((m) => {
+  function suggestedFine(id) {
+    const e = draft.entries[id], s = S.settings; let f = 0;
+    if (num(e.shares) <= 0) f += s.missFine;
+    const nl = draft.loans[id] || {};
+    if (nl && nl.normal && num(e.repay) < nl.normal.due - 1) f += (s.latePct / 100) * (nl.normal.due - num(e.repay));
+    if (nl && nl.emerg && num(e.erepay) < nl.emerg.due - 1) f += (s.latePct / 100) * (nl.emerg.due - num(e.erepay));
+    return Math.round(f);
+  }
+  function viewMonthForm(id) {
+    const existing = S.months.find((m) => m.id === id);
+    const active = S.members.filter((m) => m.active !== false || (existing && existing.entries[m.id])).sort(byName);
+    if (!S.members.length) return topbar("Record a month", "months") + empty("Add members first.", "users");
+    const sorted = [...S.months].sort((a, b) => b.month.localeCompare(a.month));
+    const lastMt = sorted.find((m) => !existing || m.month < existing.month);
+    const ym = existing ? existing.month : sorted[0] ? nextMonth(sorted[0].month) : nextMonth(S.settings.openingDate.slice(0, 7));
+    draft = existing ? JSON.parse(JSON.stringify(existing)) : { id: null, month: ym, date: monthEnd(ym), entries: {}, bank: "", notes: "" };
+    draft.loans = {}; draft.fineTouched = {}; draft.clear = {};
+    for (const m of active) {
+      // Loans as they stood before this month's payments
+      const own = existing ? S.repayments.filter((r) => r.monthId === existing.id) : [];
+      const before = (l) => { const L = ledger(l); const back = own.filter((r) => r.loanId === l.id).reduce((a, r) => a + r.amount, 0); return { L, back }; };
+      const nl = S.loans.filter((l) => l.memberId === m.id && l.type !== "emergency" && !l.closed && l.date <= draft.date).find((l) => { const b = before(l); return b.L.balance + b.back >= 1; });
+      const el = S.loans.filter((l) => l.memberId === m.id && l.type === "emergency" && !l.closed && l.date <= draft.date).find((l) => { const b = before(l); return b.L.owed + b.back >= 1; });
+      draft.loans[m.id] = {
+        normal: nl ? { id: nl.id, due: Math.min(nl.instalment, ledger(nl).balance * (1 + nl.rate / 1200) + before(nl).back), bal: ledger(nl).balance } : null,
+        emerg: el ? { id: el.id, due: Math.min(el.instalment, ledger(el).owed + before(el).back), bal: ledger(el).owed } : null
+      };
+      if (!draft.entries[m.id]) {
+        const prev = lastMt && lastMt.entries[m.id];
+        draft.entries[m.id] = { shares: prev ? num(prev.shares) || S.settings.minShare : S.settings.minShare, jamii: S.settings.jamiiFee,
+          repay: nl ? Math.round(draft.loans[m.id].normal.due) : 0, erepay: el ? Math.round(draft.loans[m.id].emerg.due) : 0, fine: 0 };
+      } else draft.fineTouched[m.id] = true;
       const e = draft.entries[m.id];
-      const own = existing ? (draft.repay[m.id] || 0) : 0;
-      const bal = memberLoanBal(m.id) + own;
-      return `<div class="mrow ${e.att === "a" ? "absent" : ""}" data-id="${m.id}">
-        <div class="head"><div class="avatar">${esc(initials(m.name))}</div><div class="main"><div class="title">${esc(m.name)}</div><div class="meta">${t("ofShares", { n: memberShares(m.id).n })}</div></div></div>
-        <div class="seg">${["p", "l", "a"].map((v) => `<button type="button" data-v="${v}" class="${e.att === v ? "on" : ""}">${t(v === "p" ? "present" : v === "l" ? "late" : "absent")}</button>`).join("")}</div>
-        <div class="mline"><span>${t("shares")}</span><div class="stepper"><button type="button" data-s="-1">−</button><b>${e.shares || 0}</b><button type="button" data-s="1">+</button></div></div>
-        <div class="mline"><span>${t("social")}</span><label class="toggle"><input type="checkbox" data-social ${e.social ? "checked" : ""}><span></span></label></div>
-        ${bal >= 1 ? `<div class="mline"><span>${t("repay")}<small>${t("balance")} ${money(bal)}</small></span><input type="number" inputmode="numeric" min="0" data-repay value="${draft.repay[m.id] || ""}" placeholder="0"></div>` : ""}
+      if (!draft.fineTouched[m.id]) e.fine = suggestedFine(m.id);
+    }
+    const rows = active.map((m) => {
+      const e = draft.entries[m.id], L = draft.loans[m.id];
+      const unpaid = S.fines.filter((f) => f.memberId === m.id && !f.paid && f.monthId !== draft.id).reduce((a, f) => a + f.amount, 0);
+      const cleared = existing ? S.fines.some((f) => f.memberId === m.id && f.paidMonth === existing.id) : false;
+      return `<div class="mrow" data-id="${m.id}">
+        <div class="head"><div class="avatar">${esc(initials(m.name))}</div><div class="main"><div class="title">${esc(m.name)}</div></div><div class="mtotal" data-mt></div></div>
+        <div class="mline"><span>Hisa</span><input type="number" inputmode="numeric" data-f="shares" value="${num(e.shares)}" step="100000" min="0"></div>
+        <div class="chips">${[200000, 400000, 1000000, 2000000].map((v) => `<button type="button" data-q="${v}">${short(v)}</button>`).join("")}<button type="button" data-q="0">None</button></div>
+        <div class="mline"><span>Jamii ${short(S.settings.jamiiFee)}</span><label class="toggle"><input type="checkbox" data-jamii ${num(e.jamii) ? "checked" : ""}><span></span></label></div>
+        ${L.normal ? `<div class="mline"><span>Loan repayment<small>Instalment ${money(L.normal.due)}</small></span><input type="number" inputmode="numeric" data-f="repay" value="${num(e.repay)}"></div>` : ""}
+        ${L.emerg ? `<div class="mline"><span>Emergency loan<small>Instalment ${money(L.emerg.due)}</small></span><input type="number" inputmode="numeric" data-f="erepay" value="${num(e.erepay)}"></div>` : ""}
+        <div class="mline"><span>Fine<small data-why></small></span><input type="number" inputmode="numeric" data-f="fine" value="${num(e.fine)}"></div>
+        ${unpaid || cleared ? `<div class="mline"><span>Pay earlier fines<small>${money(unpaid)} owed</small></span><label class="toggle"><input type="checkbox" data-clear ${cleared ? "checked" : ""}><span></span></label></div>` : ""}
       </div>`;
     }).join("");
-    return topbar(existing ? t("editMeeting") : t("newMeeting"), "meetings", existing ? `<button class="icon-btn" data-act="waMeeting" data-id="${existing.id}" aria-label="whatsapp">${ic("wa")}</button>` : "") + `
+    return topbar(existing ? monthLabel(draft.month) : "Record a month", "months") + `
       <div class="card blue">
-        <div class="field"><label>${t("meetingDate")}</label><input type="date" id="mdate" value="${draft.date}"></div>
-        <div class="note" style="margin:0">${t("autoFines")}</div>
+        <div class="grid2"><div class="field"><label>Month</label><input type="month" id="mmonth" value="${draft.month}" ${existing ? "disabled" : ""}></div>
+        <div class="field"><label>Bank statement balance</label><input type="number" id="mbank" value="${draft.bank || ""}" placeholder="optional"></div></div>
+        <div class="note nomargin">Fines fill in by themselves: ${short(S.settings.missFine)} for no hisa, and ${S.settings.latePct}% of any loan instalment not paid. You can change them.</div>
       </div>
       ${rows}
-      <div class="card"><div class="field" style="margin:0"><label>${t("notes")}</label><textarea id="mnotes">${esc(draft.notes || "")}</textarea></div></div>
-      ${existing ? `<button class="btn danger block" id="mdel">${t("del")}</button>` : ""}
+      ${existing ? `<button class="btn danger block" id="mdel">Delete this month</button>` : ""}
       <div class="totals" id="mtot"></div>`;
   }
-  function paintMeetingTotals() {
-    let shares = 0, social = 0, repay = 0, present = 0;
-    for (const id in draft.entries) { const e = draft.entries[id]; shares += e.shares || 0; social += e.social || 0; if (e.att !== "a") present++; }
-    for (const id in draft.repay) repay += draft.repay[id] || 0;
-    const sv = shares * draft.sharePrice;
-    document.getElementById("mtot").innerHTML = `
-      <div class="tl"><span>${t("shares")} ${shares} · ${money(sv)}</span><span>${t("social")} ${money(social)}</span></div>
-      <div class="tl"><span>${t("repay")} ${money(repay)}</span><span>${t("presentN", { n: present })}</span></div>
-      <div class="tt"><b>${money(sv + social + repay)}</b><button class="btn small" id="msave">${t("saveMeeting")}</button></div>`;
-    document.getElementById("msave").onclick = saveMeeting;
-  }
-  function bindMeeting() {
-    if (!document.getElementById("mtot")) return;
-    paintMeetingTotals();
-    const max = S.settings.maxShares;
+  function paintMonth() {
+    let shares = 0, jamii = 0, repay = 0, fines = 0;
+    for (const id in draft.entries) { const e = draft.entries[id]; shares += num(e.shares); jamii += num(e.jamii); repay += num(e.repay) + num(e.erepay); fines += num(e.fine); }
+    document.getElementById("mtot").innerHTML = `<div class="tl"><span>Hisa ${money(shares)}</span><span>Jamii ${money(jamii)}</span></div>
+      <div class="tl"><span>Repayments ${money(repay)}</span><span>Fines ${money(fines)}</span></div>
+      <div class="tt"><b>${money(shares + jamii + repay)}</b><button class="btn small" id="msave">Save month</button></div>`;
+    document.getElementById("msave").onclick = saveMonth;
     document.querySelectorAll(".mrow").forEach((row) => {
-      const id = row.dataset.id; const e = draft.entries[id];
-      row.addEventListener("click", (ev) => {
-        const seg = ev.target.closest("[data-v]");
-        if (seg) {
-          e.att = seg.dataset.v; row.querySelectorAll(".seg button").forEach((b) => b.classList.toggle("on", b === seg));
-          row.classList.toggle("absent", e.att === "a"); paintMeetingTotals();
-        }
-        const st = ev.target.closest("[data-s]");
-        if (st) { e.shares = Math.min(max, Math.max(0, (e.shares || 0) + Number(st.dataset.s))); row.querySelector(".stepper b").textContent = e.shares; paintMeetingTotals(); }
-      });
-      const so = row.querySelector("[data-social]");
-      so.onchange = () => { e.social = so.checked ? S.settings.socialFee : 0; paintMeetingTotals(); };
-      const rp = row.querySelector("[data-repay]");
-      if (rp) rp.oninput = () => { draft.repay[id] = num(rp.value); paintMeetingTotals(); };
+      const id = row.dataset.id, e = draft.entries[id];
+      row.querySelector("[data-mt]").textContent = short(num(e.shares) + num(e.jamii) + num(e.repay) + num(e.erepay));
+      const why = []; if (num(e.shares) <= 0) why.push("no hisa"); const L = draft.loans[id] || {};
+      if ((L.normal && num(e.repay) < L.normal.due - 1) || (L.emerg && num(e.erepay) < L.emerg.due - 1)) why.push("instalment short");
+      row.querySelector("[data-why]").textContent = why.join(", ");
+      row.querySelectorAll("[data-q]").forEach((b) => b.classList.toggle("on", Number(b.dataset.q) === num(e.shares)));
     });
-    document.getElementById("mdate").onchange = (e) => (draft.date = e.target.value || today());
-    document.getElementById("mnotes").oninput = (e) => (draft.notes = e.target.value);
+  }
+  function bindMonth() {
+    if (!document.getElementById("mtot")) return;
+    document.querySelectorAll(".mrow").forEach((row) => {
+      const id = row.dataset.id, e = draft.entries[id];
+      const refreshFine = () => { if (!draft.fineTouched[id]) { e.fine = suggestedFine(id); row.querySelector('[data-f="fine"]').value = e.fine; } };
+      row.querySelectorAll("[data-f]").forEach((inp) => inp.addEventListener("input", () => {
+        e[inp.dataset.f] = num(inp.value); if (inp.dataset.f === "fine") draft.fineTouched[id] = true; else refreshFine(); paintMonth();
+      }));
+      row.querySelectorAll("[data-q]").forEach((b) => b.addEventListener("click", () => { e.shares = Number(b.dataset.q); row.querySelector('[data-f="shares"]').value = e.shares; refreshFine(); paintMonth(); }));
+      const j = row.querySelector("[data-jamii]"); j.onchange = () => { e.jamii = j.checked ? S.settings.jamiiFee : 0; paintMonth(); };
+      const c = row.querySelector("[data-clear]"); if (c) c.onchange = () => { draft.clear[id] = c.checked; };
+      if (c && c.checked) draft.clear[id] = true;
+    });
+    const mm = document.getElementById("mmonth"); mm.onchange = () => { if (mm.value) { draft.month = mm.value; draft.date = monthEnd(mm.value); } };
+    document.getElementById("mbank").oninput = (ev) => (draft.bank = ev.target.value);
     const del = document.getElementById("mdel");
     if (del) del.onclick = () => {
-      if (!confirm(t("confirmDelete"))) return;
+      if (!confirm("Delete this month and its repayments and fines?")) return;
       const mid = draft.id;
-      S.meetings = S.meetings.filter((m) => m.id !== mid);
-      S.repayments = S.repayments.filter((r) => r.meetingId !== mid);
-      S.fines = S.fines.filter((f) => f.meetingId !== mid);
-      save(); toast(t("deletedT")); go("meetings");
+      S.months = S.months.filter((m) => m.id !== mid); S.repayments = S.repayments.filter((r) => r.monthId !== mid);
+      S.fines = S.fines.filter((f) => f.monthId !== mid); S.fines.forEach((f) => { if (f.paidMonth === mid) { f.paid = false; delete f.paidMonth; delete f.paidDate; } });
+      save(); toast("Deleted"); go("months");
     };
+    paintMonth();
   }
-  function saveMeeting() {
-    const isNew = !draft.id;
+  function saveMonth() {
     const mid = draft.id || uid();
-    const oldFines = S.fines.filter((f) => f.meetingId === mid);
-    S.repayments = S.repayments.filter((r) => r.meetingId !== mid);
-    S.fines = S.fines.filter((f) => f.meetingId !== mid);
-    const rec = { id: mid, date: draft.date, notes: draft.notes, sharePrice: draft.sharePrice, entries: draft.entries };
-    if (isNew) S.meetings.push(rec); else S.meetings[S.meetings.findIndex((m) => m.id === mid)] = rec;
+    if (!draft.id && S.months.some((m) => m.month === draft.month)) { toast(monthLabel(draft.month) + " is already recorded"); return; }
+    S.repayments = S.repayments.filter((r) => r.monthId !== mid);
+    const oldFines = S.fines.filter((f) => f.monthId === mid);
+    S.fines = S.fines.filter((f) => f.monthId !== mid);
+    S.fines.forEach((f) => { if (f.paidMonth === mid) { f.paid = false; delete f.paidMonth; delete f.paidDate; } });
+    const entries = {};
     for (const id in draft.entries) {
-      const e = draft.entries[id];
-      if (e.att === "a") e.shares = e.shares || 0;
-      const reason = e.att === "l" ? "late" : e.att === "a" ? "absent" : null;
-      if (reason) {
-        const prev = oldFines.find((f) => f.memberId === id && f.reason === reason);
-        const amt = reason === "late" ? S.settings.fineLate : S.settings.fineAbsent;
-        if (amt > 0) S.fines.push({ id: prev ? prev.id : uid(), memberId: id, date: draft.date, amount: amt, reason, paid: prev ? prev.paid : false, meetingId: mid });
-      }
-      let amt = draft.repay[id] || 0;
-      if (amt > 0) {
-        const loans = openLoans(id);
-        for (let i = 0; i < loans.length && amt > 0; i++) {
-          const bal = loanBal(loans[i]); const pay = i === loans.length - 1 ? amt : Math.min(bal, amt);
-          S.repayments.push({ id: uid(), loanId: loans[i].id, date: draft.date, amount: pay, meetingId: mid }); amt -= pay;
-        }
+      const e = draft.entries[id], L = draft.loans[id] || {};
+      entries[id] = { shares: num(e.shares), jamii: num(e.jamii), repay: L.normal ? num(e.repay) : 0, erepay: L.emerg ? num(e.erepay) : 0, fine: num(e.fine) };
+      if (L.normal && num(e.repay) > 0) S.repayments.push({ id: uid(), loanId: L.normal.id, date: draft.date, amount: num(e.repay), monthId: mid });
+      if (L.emerg && num(e.erepay) > 0) S.repayments.push({ id: uid(), loanId: L.emerg.id, date: draft.date, amount: num(e.erepay), monthId: mid });
+      if (draft.clear[id]) S.fines.forEach((f) => { if (f.memberId === id && !f.paid) { f.paid = true; f.paidDate = draft.date; f.paidMonth = mid; } });
+      if (num(e.fine) > 0) {
+        const prev = oldFines.find((f) => f.memberId === id);
+        S.fines.push({ id: prev ? prev.id : uid(), memberId: id, date: draft.date, amount: num(e.fine), reason: num(e.shares) <= 0 ? "Missed contribution" : "Late repayment", paid: prev ? prev.paid : false, paidDate: prev ? prev.paidDate : undefined, monthId: mid });
       }
     }
-    save(); toast(t("saved")); go("meetings");
-  }
-  function meetingText(mt) {
-    const x = meetingTotals(mt); const T = totals();
-    return [`*${S.settings.groupName}*`, `${t("wa_meeting")}: ${fdate(mt.date)}`, "", t("presentN", { n: x.present }),
-      `${t("shares")}: ${x.shares} (${money(x.sharesV)})`, `${t("social")}: ${money(x.social)}`, `${t("repay")}: ${money(x.repay)}`,
-      `${t("collected")}: *${money(x.total)}*`, "", `${t("cashBox")}: ${money(T.cash)}`].join("\n");
+    const rec = { id: mid, month: draft.month, date: draft.date, entries, bank: draft.bank === "" ? "" : num(draft.bank), notes: draft.notes || "" };
+    const i = S.months.findIndex((m) => m.id === mid); if (i >= 0) S.months[i] = rec; else S.months.push(rec);
+    save(); toast("Month saved"); go("months");
   }
 
   /* ================= Loans ================= */
-  function statusPill(s) { return `<span class="pill ${s === "cleared" ? "ok" : s === "overdue" ? "bad" : "pink"}">${t(s === "active" ? "activeL" : s)}</span>`; }
   function loanRow(l) {
-    const due = loanDue(l); const paid = loanPaid(l);
+    const L = ledger(l), s = loanStatus(l);
+    const orig = l.origAmount || l.amount;
+    const pct = l.closed ? 100 : l.type === "emergency" ? Math.min(100, (L.paid / (l.amount * (1 + l.rate / 100))) * 100) : Math.min(100, ((orig - L.balance) / orig) * 100);
     return `<a class="row" href="#/loan/${l.id}"><div class="avatar">${esc(initials(mname(l.memberId)))}</div>
-      <div class="main"><div class="title">${esc(mname(l.memberId))}</div><div class="meta">${money(l.amount)} · ${fdate(l.date)}</div>
-      <div class="progress"><i style="width:${Math.min(100, (paid / due) * 100).toFixed(0)}%"></i></div></div>
-      <div class="end">${statusPill(loanStatus(l))}<small>${money(loanBal(l))}</small></div></a>`;
+      <div class="main"><div class="title">${esc(mname(l.memberId))}${l.type === "emergency" ? ` <span class="pill pink">Emergency</span>` : ""}</div>
+      <div class="meta">${money(orig)} · ${fdate(l.origDate || l.date)}</div><div class="progress"><i style="width:${pct.toFixed(0)}%"></i></div></div>
+      <div class="end">${statusPill(s)}<small>${l.closed ? fdate(l.closedDate) : money(l.type === "emergency" ? L.owed : L.balance)}</small></div></a>`;
   }
   function viewLoans() {
-    const order = { overdue: 0, active: 1, cleared: 2 };
-    const list = [...S.loans].sort((a, b) => order[loanStatus(a)] - order[loanStatus(b)] || b.date.localeCompare(a.date));
-    const T = totals();
-    return topbar(t("loans"), null, `<button class="icon-btn" data-act="newLoan" aria-label="new">${ic("plus")}</button>`) + `
-      <div class="stats">
-        <div class="stat p"><div class="ic">${ic("coins")}</div><small>${t("loansOut")}</small><b>${money(T.outstanding)}</b></div>
-        <div class="stat"><div class="ic">${ic("piggy")}</div><small>${t("interestEarned")}</small><b>${money(T.interest)}</b></div>
-      </div>
-      <button class="btn block" data-act="newLoan" style="margin-bottom:16px">${ic("plus")}${t("newLoan")}</button>
-      ${list.length ? `<div class="list">${list.map(loanRow).join("")}</div>` : empty(t("noLoans"), "coins")}`;
+    const g = groupTotals();
+    const order = { overdue: 0, behind: 1, active: 2, cleared: 3, closed: 4 };
+    const live = S.loans.filter((l) => !l.closed && !["cleared"].includes(loanStatus(l))).sort((a, b) => order[loanStatus(a)] - order[loanStatus(b)] || b.date.localeCompare(a.date));
+    const done = S.loans.filter((l) => l.closed || loanStatus(l) === "cleared").sort((a, b) => b.date.localeCompare(a.date));
+    return topbar("Loans", null, `<button class="icon-btn" data-act="newLoan" aria-label="New">${ic("plus")}</button>`) + `
+      <div class="stats two"><div class="stat p"><div class="ic">${ic("coins")}</div><small>Principal out</small><b>${money(g.principalOut + g.emergOut)}</b></div>
+      <div class="stat"><div class="ic">${ic("bolt")}</div><small>With interest</small><b>${money(g.owedOut)}</b></div></div>
+      <div class="btn-row" style="margin-bottom:16px"><button class="btn" data-act="newLoan">${ic("plus")}New loan</button><button class="btn ghost" data-act="existingLoan">${ic("book")}Add existing</button></div>
+      ${live.length ? `<div class="list">${live.map(loanRow).join("")}</div>` : empty("No current loans.", "coins")}
+      ${done.length ? `<div class="section-title"><h2>Closed</h2></div><div class="list">${done.map(loanRow).join("")}</div>` : ""}`;
   }
   function viewLoan(id) {
-    const l = S.loans.find((x) => x.id === id); if (!l) return topbar(t("loans"), "loans") + empty(t("noData"));
-    const due = loanDue(l); const paid = loanPaid(l); const s = loanStatus(l);
-    const reps = S.repayments.filter((r) => r.loanId === id).sort((a, b) => b.date.localeCompare(a.date));
-    return topbar(t("loans"), "loans") + `
+    const l = S.loans.find((x) => x.id === id); if (!l) return topbar("Loans", "loans") + empty("Loan not found");
+    const L = ledger(l), s = loanStatus(l);
+    const reps = [...L.rows].reverse();
+    const headline = l.closed ? 0 : l.type === "emergency" ? L.owed : L.balance;
+    return topbar(l.type === "emergency" ? "Emergency loan" : "Loan", "loans") + `
       <div class="hero">
-        <div class="eyebrow">${t("loanFor")}</div>
-        <div class="group"><a href="#/member/${l.memberId}" style="color:inherit;text-decoration:none">${esc(mname(l.memberId))}</a></div>
-        <div class="big">${bigMoney(loanBal(l))}</div><div class="sub">${t("balance")} · ${statusPill(s)}</div>
-        <div class="progress" style="background:rgba(255,255,255,.7)"><i style="width:${Math.min(100, (paid / due) * 100).toFixed(0)}%"></i></div>
+        <div class="hero-top"><div><div class="date">${l.closed ? "Closed " + fdate(l.closedDate) : "Taken " + fdate(l.origDate || l.date)}</div><h1 class="gname"><a href="#/member/${l.memberId}">${styledName(mname(l.memberId))}</a></h1></div>${statusPill(s)}</div>
+        <div class="hero-rule"></div>
+        <div class="eyebrow">${l.type === "emergency" ? "Still to repay" : "Principal balance"}</div>
+        <div class="big">${bigMoney(headline)}</div>
+        <div class="split"><div><small>Instalment</small><b>${money(l.instalment || 0)}</b></div><div><small>Interest paid</small><b>${money(l.closed ? num(l.interestPaid) : L.interest)}</b></div></div>
       </div>
       <div class="card">
-        <div class="kv"><span>${t("amount")}</span><b>${money(l.amount)}</b></div>
-        <div class="kv"><span>${t("interest")}</span><b>${l.rate}% × ${l.months}</b></div>
-        <div class="kv"><span>${t("totalDue")}</span><b>${money(due)}</b></div>
-        <div class="kv"><span>${t("monthly")}</span><b>${money(due / l.months)}</b></div>
-        <div class="kv"><span>${t("paid")}</span><b class="ok-t">${money(paid)}</b></div>
-        <div class="kv"><span>${t("issued")}</span><b>${fdate(l.date)}</b></div>
-        <div class="kv"><span>${t("due")}</span><b>${fdate(addMonths(l.date, l.months))}</b></div>
-        <div class="kv"><span>${t("guarantors")}</span><b>${l.guarantors && l.guarantors.length ? l.guarantors.map((g) => esc(mname(g))).join(", ") : "-"}</b></div>
-        ${l.purpose ? `<div class="kv"><span>${t("purpose")}</span><b>${esc(l.purpose)}</b></div>` : ""}
+        <div class="kv"><span>Amount</span><b>${money(l.origAmount || l.amount)}</b></div>
+        ${l.opening ? `<div class="kv"><span>Balance at ${fdate(l.date)}</span><b>${money(l.amount)}</b></div>` : ""}
+        <div class="kv"><span>Interest</span><b>${l.type === "emergency" ? l.rate + "% flat" : l.rate + "% a year, reducing"}</b></div>
+        <div class="kv"><span>Term</span><b>${l.months} months</b></div>
+        ${!l.closed && l.type !== "emergency" ? `<div class="kv"><span>Still to pay with interest</span><b>${money(L.owed)}</b></div>` : ""}
+        ${l.type === "emergency" && !l.closed ? `<div class="kv"><span>Due by</span><b>${fdate(addMonths(l.date, l.months))}</b></div>` : ""}
+        ${l.offset ? `<div class="kv"><span>Cleared her earlier loan</span><b>${money(l.offset)}</b></div><div class="kv"><span>Cash paid out</span><b>${money(l.amount - l.offset)}</b></div>` : ""}
+        ${l.note ? `<div class="kv"><span>Note</span><b>${esc(l.note)}</b></div>` : ""}
       </div>
-      ${s !== "cleared" ? `<button class="btn block" data-act="repay" data-id="${id}">${ic("plus")}${t("recordRepayment")}</button>` : ""}
-      <div class="section-title"><h2>${t("repayments")}</h2></div>
-      ${reps.length ? `<div class="list">${reps.map((r) => `<div class="row"><div class="main"><div class="title">${fdate(r.date)}</div><div class="meta">${r.meetingId ? t("meeting") : ""}</div></div><div class="end">${money(r.amount)}</div>${r.meetingId ? "" : `<button class="icon-btn" style="width:36px;height:36px;box-shadow:none" data-act="delRepay" data-id="${r.id}" aria-label="delete">×</button>`}</div>`).join("")}</div>` : empty(t("noRepayments"), "coins")}
-      <button class="btn danger block mt" data-act="delLoan" data-id="${id}">${t("del")}</button>`;
+      ${!l.closed && s !== "cleared" ? `<button class="btn block" data-act="repay" data-id="${id}">${ic("plus")}Record a repayment</button>` : ""}
+      ${l.closed ? "" : `<div class="section-title"><h2>Repayments</h2></div>
+      ${reps.length ? `<div class="list">${reps.map((x) => `<div class="row"><div class="main"><div class="title">${money(x.r.amount)}</div><div class="meta">${fdate(x.r.date)} · interest ${money(x.interest)} · principal ${money(x.principal)}</div></div><div class="end">${money(x.balance)}<small>left</small></div>${x.r.monthId ? "" : `<button class="icon-btn sm" data-act="delRepay" data-id="${x.r.id}" aria-label="Delete">×</button>`}</div>`).join("")}</div>` : empty("No repayments yet.", "coins")}`}
+      <button class="btn danger block mt" data-act="delLoan" data-id="${id}">Delete loan</button>`;
   }
-  function memberOptions(sel, onlyActive = true) {
-    return S.members.filter((m) => !onlyActive || m.active !== false).sort((a, b) => a.name.localeCompare(b.name))
-      .map((m) => `<option value="${m.id}" ${m.id === sel ? "selected" : ""}>${esc(m.name)}</option>`).join("");
-  }
+  const memberOptions = (sel) => S.members.filter((m) => m.active !== false).sort(byName).map((m) => `<option value="${m.id}" ${m.id === sel ? "selected" : ""}>${esc(m.name)}</option>`).join("");
+
   function loanForm(memberId) {
-    if (!S.members.length) { toast(t("noMembers")); return; }
+    if (!S.members.length) { toast("Add members first"); return; }
     const s = S.settings;
-    openSheet(t("newLoan"), `
-      <div class="field"><label>${t("member")}</label><select name="memberId" id="lm">${memberOptions(memberId)}</select><div class="hint" id="llim"></div></div>
-      <div class="grid2">
-        <div class="field"><label>${t("amount")}</label><input type="number" inputmode="numeric" name="amount" id="la" required min="1"></div>
-        <div class="field"><label>${t("months")}</label><input type="number" name="months" id="lmo" value="3" min="1" max="24"></div>
-      </div>
-      <div class="grid2">
-        <div class="field"><label>${t("interest")}</label><input type="number" name="rate" id="lr" value="${s.interestRate}" min="0" step="0.5"></div>
-        <div class="field"><label>${t("date")}</label><input type="date" name="date" value="${today()}"></div>
-      </div>
-      <div class="note pink" id="lsum"></div>
-      <div class="field"><label>${t("guarantors")}</label><div class="checks" id="lg"></div></div>
-      <div class="field"><label>${t("purpose")} <span class="muted">(${t("optional")})</span></label><input type="text" name="purpose"></div>
-    `, (f) => {
-      const amount = num(f.get("amount")); if (amount <= 0) return false;
-      S.loans.push({ id: uid(), memberId: f.get("memberId"), amount, months: Math.max(1, num(f.get("months"))), rate: num(f.get("rate")), date: f.get("date") || today(), purpose: f.get("purpose").trim(), guarantors: f.getAll("g") });
-      save(); toast(t("saved")); render();
+    openSheet("New loan", `
+      <div class="seg2" id="lt"><button type="button" data-t="normal" class="on">Loan</button><button type="button" data-t="emergency">Emergency</button></div>
+      <div class="field"><label>Member</label><select name="memberId" id="lm">${memberOptions(memberId)}</select></div>
+      <div class="grid2"><div class="field"><label>Amount</label><input type="number" inputmode="numeric" name="amount" id="la" required min="1"></div>
+      <div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>
+      <div class="grid2" id="lterms"><div class="field"><label>Months</label><input type="number" name="months" id="lmo" value="${s.loanMonths}" min="1" max="60"></div>
+      <div class="field"><label>Interest % a year</label><input type="number" name="rate" id="lr" value="${s.loanRate}" step="0.5"></div></div>
+      <label class="chip" id="loff" hidden><input type="checkbox" name="offset"> <span id="lofft"></span></label>
+      <div class="note pink" id="lsum"></div><div class="err" id="lerr"></div>
+      <input type="hidden" name="type" id="ltype" value="normal">`,
+    (f) => {
+      const type = f.get("type"), mid = f.get("memberId"), amount = num(f.get("amount"));
+      const problem = loanProblem(type, mid, amount); if (problem) { document.getElementById("lerr").textContent = problem; return false; }
+      const months = type === "emergency" ? s.emergMonths : Math.max(1, num(f.get("months")));
+      const rate = type === "emergency" ? s.emergRate : num(f.get("rate"));
+      const inst = type === "emergency" ? (amount * (1 + rate / 100)) / months : pmt(amount, rate, months);
+      const loan = { id: uid(), memberId: mid, type, amount, months, rate, instalment: Math.round(inst), date: f.get("date") || today() };
+      const old = type === "normal" ? normalLoan(mid) : null;
+      if (old && f.get("offset")) {
+        const bal = ledger(old).balance; const payoff = Math.round(bal + (bal * old.rate) / 1200);
+        S.repayments.push({ id: uid(), loanId: old.id, date: loan.date, amount: payoff, offsetBy: loan.id }); loan.offset = payoff;
+      }
+      S.loans.push(loan); save(); toast("Loan saved"); go("loan/" + loan.id);
     });
-    const lm = document.getElementById("lm"), la = document.getElementById("la"), lmo = document.getElementById("lmo"), lr = document.getElementById("lr");
+    const $ = (i) => document.getElementById(i); let type = "normal";
     const upd = () => {
-      const lim = loanLimit(lm.value); const a = num(la.value); const cash = totals().loanFund;
-      const h = document.getElementById("llim");
-      h.textContent = a > lim ? t("loanTooBig", { x: money(lim) }) : a > cash ? t("lowCash", { x: money(cash) }) : t("maxLoan", { x: money(lim) });
-      h.className = "hint" + (a > lim || a > cash ? " bad" : "");
-      const due = a * (1 + (num(lr.value) / 100) * Math.max(1, num(lmo.value)));
-      document.getElementById("lsum").innerHTML = `${t("totalDue")}: <b>${money(due)}</b> · ${t("monthly")}: <b>${money(due / Math.max(1, num(lmo.value)))}</b>`;
+      const mid = $("lm").value, a = num($("la").value);
+      $("lterms").hidden = type === "emergency";
+      const old = type === "normal" ? normalLoan(mid) : null;
+      $("loff").hidden = !old;
+      if (old) $("lofft").textContent = "Clear her current loan (" + money(ledger(old).balance) + ") from this one";
+      let html;
+      if (type === "emergency") { const tot = a * (1 + s.emergRate / 100); html = `Up to ${money(s.emergMax)} · ${s.emergRate}% · ${s.emergMonths} months<br>Repays <b>${money(tot / s.emergMonths)}</b> a month, <b>${money(tot)}</b> in total`; }
+      else { const mo = Math.max(1, num($("lmo").value)), r = num($("lr").value), p = pmt(a, r, mo); html = `Her limit: <b>${money(loanLimit(mid))}</b><br>Instalment <b>${money(p)}</b> a month, <b>${money(p * mo)}</b> in total`; }
+      $("lsum").innerHTML = html; $("lerr").textContent = a ? loanProblem(type, mid, a) || "" : "";
     };
-    const guar = () => {
-      document.getElementById("lg").innerHTML = S.members.filter((m) => m.active !== false && m.id !== lm.value).sort((a, b) => a.name.localeCompare(b.name))
-        .map((m) => `<label class="chip"><input type="checkbox" name="g" value="${m.id}">${esc(m.name)}</label>`).join("");
+    $("lt").onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; type = b.dataset.t; $("ltype").value = type; $("lt").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); upd(); };
+    ["lm", "la", "lmo", "lr"].forEach((i) => ($(i).oninput = upd)); $("lm").onchange = upd; upd();
+  }
+  function loanProblem(type, mid, amount) {
+    const s = S.settings;
+    if (type === "emergency") { if (amount > s.emergMax) return "Emergency loans go up to " + money(s.emergMax); if (emergLoan(mid)) return "She still has an emergency loan open"; return ""; }
+    if (amount > s.loanMax) return "The maximum loan is " + money(s.loanMax);
+    const cover = memberTotals(mid).cover;
+    if (amount > cover * s.coverRatio) return `Her contributions (${money(cover)}) cover loans up to ${money(cover * s.coverRatio)}`;
+    return "";
+  }
+  function existingLoanForm(memberId) {
+    if (!S.members.length) { toast("Add members first"); return; }
+    const s = S.settings;
+    openSheet("Add an existing loan", `
+      <p class="muted nomargin" style="margin-bottom:14px">A loan that is still being repaid on ${fdate(s.openingDate)}.</p>
+      <div class="seg2" id="et"><button type="button" data-t="normal" class="on">Loan</button><button type="button" data-t="emergency">Emergency</button></div>
+      <input type="hidden" name="type" id="etype" value="normal">
+      <div class="field"><label>Member</label><select name="memberId">${memberOptions(memberId)}</select></div>
+      <div class="grid2"><div class="field"><label>Original amount</label><input type="number" name="orig" required></div>
+      <div class="field"><label>Date taken</label><input type="date" name="origDate" required></div></div>
+      <div class="grid2"><div class="field"><label id="ebl">Principal balance</label><input type="number" name="balance" required></div>
+      <div class="field"><label>Monthly instalment</label><input type="number" name="inst" required></div></div>
+      <div class="grid2"><div class="field"><label>Term (months)</label><input type="number" name="months" value="${s.loanMonths}"></div>
+      <div class="field"><label>Interest %</label><input type="number" name="rate" value="${s.loanRate}" step="0.5"></div></div>`,
+    (f) => {
+      const type = f.get("type"), emerg = type === "emergency";
+      const rate = num(f.get("rate")), orig = num(f.get("orig")), bal = num(f.get("balance"));
+      // Emergency balances are entered as the amount still owed; store as the equivalent principal
+      const amount = emerg ? bal / (1 + rate / 100) : bal;
+      S.loans.push({ id: uid(), memberId: f.get("memberId"), type, opening: true, amount, origAmount: orig, origDate: f.get("origDate"), date: s.openingDate, months: num(f.get("months")), rate, instalment: num(f.get("inst")) });
+      save(); toast("Loan added"); render();
+    });
+    document.getElementById("et").onclick = (e) => {
+      const b = e.target.closest("[data-t]"); if (!b) return; const t = b.dataset.t; document.getElementById("etype").value = t;
+      document.getElementById("et").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      const f = document.querySelector(".sheet"); f.months.value = t === "emergency" ? s.emergMonths : s.loanMonths; f.rate.value = t === "emergency" ? s.emergRate : s.loanRate;
+      document.getElementById("ebl").textContent = t === "emergency" ? "Still owed" : "Principal balance";
     };
-    lm.onchange = () => { guar(); upd(); }; [la, lmo, lr].forEach((x) => (x.oninput = upd)); guar(); upd();
+  }
+  function pastLoanForm(memberId) {
+    openSheet("Add a past loan", `
+      <p class="muted nomargin" style="margin-bottom:14px">A loan that was fully repaid. Kept for her history only.</p>
+      <div class="field"><label>Member</label><select name="memberId">${memberOptions(memberId)}</select></div>
+      <div class="field"><label>Type</label><select name="type"><option value="normal">Loan</option><option value="emergency">Emergency</option></select></div>
+      <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" required></div><div class="field"><label>Months</label><input type="number" name="months" value="24"></div></div>
+      <div class="grid2"><div class="field"><label>Date taken</label><input type="date" name="date" required></div><div class="field"><label>Date closed</label><input type="date" name="closedDate" required></div></div>
+      <div class="field"><label>Interest paid (optional)</label><input type="number" name="interestPaid"></div>`,
+    (f) => {
+      S.loans.push({ id: uid(), memberId: f.get("memberId"), type: f.get("type"), closed: true, amount: num(f.get("amount")), months: num(f.get("months")), rate: f.get("type") === "emergency" ? S.settings.emergRate : S.settings.loanRate, instalment: 0, date: f.get("date"), closedDate: f.get("closedDate"), interestPaid: num(f.get("interestPaid")) });
+      save(); toast("Saved"); render();
+    });
   }
   function repayForm(loanId) {
-    const l = S.loans.find((x) => x.id === loanId);
-    openSheet(t("recordRepayment"), `
-      <div class="note">${esc(mname(l.memberId))} · ${t("balance")} <b>${money(loanBal(l))}</b></div>
-      <div class="grid2"><div class="field"><label>${t("amount")}</label><input type="number" inputmode="numeric" name="amount" required min="1"></div>
-      <div class="field"><label>${t("date")}</label><input type="date" name="date" value="${today()}"></div></div>`,
-    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.repayments.push({ id: uid(), loanId, amount: a, date: f.get("date") || today() }); save(); toast(t("saved")); render(); });
+    const l = S.loans.find((x) => x.id === loanId), L = ledger(l);
+    openSheet("Record a repayment", `<div class="note">${esc(mname(l.memberId))} · ${l.type === "emergency" ? "owes" : "balance"} <b>${money(l.type === "emergency" ? L.owed : L.balance)}</b></div>
+      <div class="grid2"><div class="field"><label>Amount</label><input type="number" inputmode="numeric" name="amount" value="${Math.round(l.instalment)}" required></div>
+      <div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>`,
+    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.repayments.push({ id: uid(), loanId, amount: a, date: f.get("date") || today() }); save(); toast("Saved"); render(); });
   }
 
   /* ================= More ================= */
   function viewMore() {
-    const T = totals();
-    const item = (h, i, title, meta, pink) => `<a class="row" href="#/${h}"><div class="avatar ${pink ? "" : "b"}">${ic(i).replace("<svg", '<svg style="width:20px;height:20px"')}</div><div class="main"><div class="title">${title}</div><div class="meta">${meta}</div></div>${ic("chev").replace("<svg", '<svg style="width:18px;height:18px;color:#9aa8bb"')}</a>`;
-    return topbar(t("more")) + `<div class="list">
-      ${item("shareout", "pie", t("shareout"), money(sharePot(T)), true)}
-      ${item("social", "heart", t("payouts"), money(T.socialFund), false)}
-      ${item("fines", "alert", t("fines"), t("unpaidFines") + ": " + money(T.finesUnpaid), true)}
-      ${item("settings", "cog", t("settings"), t("rules") + ", " + t("backup").toLowerCase(), false)}
+    const g = groupTotals();
+    const item = (h, i, title, meta) => `<a class="row" href="#/${h}"><div class="avatar">${ic(i)}</div><div class="main"><div class="title">${title}</div><div class="meta">${meta}</div></div>${ic("chev").replace("<svg", '<svg class="chev"')}</a>`;
+    return topbar("More") + `<div class="list">
+      ${item("reports", "doc", "Month-end reports", "PDF and Excel")}
+      ${item("jamii", "heart", "Jamii", money(g.jamii))}
+      ${item("fines", "alert", "Fines", money(g.unpaidFines) + " unpaid")}
+      ${item("bank", "bank", "Bank & expenses", "Interest, charges, spending")}
+      ${item("settings", "cog", "Settings", "Rules, logins, backup")}
       </div>`;
   }
 
-  /* Social fund */
-  function viewSocial() {
-    const T = totals(); const list = [...S.payouts].sort((a, b) => b.date.localeCompare(a.date));
-    return topbar(t("payouts"), "more") + `
-      <div class="hero"><div class="eyebrow">${t("balance")}</div><div class="big">${bigMoney(T.socialFund)}</div>
-        <div class="split"><div><small>${t("collected")}</small><b>${money(T.socialIn)}</b></div><div><small>${t("paid")}</small><b>${money(T.payouts)}</b></div></div></div>
-      <button class="btn block" data-act="addPayout" style="margin-bottom:16px">${ic("heart")}${t("addPayout")}</button>
-      ${list.length ? `<div class="list">${list.map((p) => `<div class="row"><div class="avatar">${esc(initials(mname(p.memberId)))}</div><div class="main"><div class="title">${esc(mname(p.memberId))}</div><div class="meta">${t("p_" + p.reason)} · ${fdate(p.date)}</div></div><div class="end">${money(p.amount)}</div><button class="icon-btn" style="width:36px;height:36px;box-shadow:none" data-act="delPayout" data-id="${p.id}" aria-label="delete">×</button></div>`).join("")}</div>` : empty(t("noPayouts"))}`;
+  /* Jamii */
+  function viewJamii() {
+    const g = groupTotals(), s = S.settings; const list = [...S.payouts].sort((a, b) => b.date.localeCompare(a.date));
+    const spend = S.txns.filter((x) => x.type === "expense" && x.fund === "jamii").sort((a, b) => b.date.localeCompare(a.date));
+    return topbar("Jamii", "more") + `
+      <div class="hero"><div class="eyebrow">Jamii fund</div><div class="big">${bigMoney(g.jamii)}</div>
+        <div class="split"><div><small>Collected since ${fdate(s.openingDate)}</small><b>${money(g.jamiiIn)}</b></div><div><small>Rambi rambi paid</small><b>${money(g.payouts)}</b></div></div></div>
+      <div class="card"><h3>Rambi rambi</h3>
+        <div class="kv"><span>Parent or child</span><b>${money(s.payParent)}</b></div><div class="kv"><span>Parent-in-law</span><b>${money(s.payInlaw)}</b></div><div class="kv"><span>Member (to her family)</span><b>${money(s.payMember)}</b></div>
+        <p class="muted small">If the Jamii fund is short, the rest comes from the main fund.</p></div>
+      <button class="btn block" data-act="addPayout" style="margin-bottom:16px">${ic("heart")}Record rambi rambi</button>
+      ${list.length ? `<div class="list">${list.map((p) => `<div class="row"><div class="avatar">${esc(initials(mname(p.memberId)))}</div><div class="main"><div class="title">${esc(mname(p.memberId))}</div><div class="meta">${esc(p.label)} · ${fdate(p.date)}${p.fromMain ? " · " + money(p.fromMain) + " from main fund" : ""}</div></div><div class="end">${money(p.amount)}</div><button class="icon-btn sm" data-act="delPayout" data-id="${p.id}" aria-label="Delete">×</button></div>`).join("")}</div>` : empty("No rambi rambi paid since " + fdate(s.openingDate) + ".")}
+      ${spend.length ? `<div class="section-title"><h2>Other Jamii spending</h2></div><div class="list">${spend.map(txnRow).join("")}</div>` : ""}`;
   }
   function payoutForm() {
-    if (!S.members.length) { toast(t("noMembers")); return; }
-    const reasons = ["illness", "funeral", "birth", "wedding", "other"];
-    openSheet(t("addPayout"), `
-      <div class="field"><label>${t("member")}</label><select name="memberId">${memberOptions()}</select></div>
-      <div class="field"><label>${t("reason")}</label><div class="checks">${reasons.map((r, i) => `<label class="chip"><input type="radio" name="reason" value="${r}" ${i === 0 ? "checked" : ""}>${t("p_" + r)}</label>`).join("")}</div></div>
-      <div class="grid2"><div class="field"><label>${t("amount")}</label><input type="number" inputmode="numeric" name="amount" required min="1"></div>
-      <div class="field"><label>${t("date")}</label><input type="date" name="date" value="${today()}"></div></div>
-      <div class="hint muted">${t("socialFund")}: ${money(totals().socialFund)}</div>`,
-    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.payouts.push({ id: uid(), memberId: f.get("memberId"), reason: f.get("reason"), amount: a, date: f.get("date") || today() }); save(); toast(t("saved")); render(); });
+    const s = S.settings;
+    const kinds = [["parent", "Parent", s.payParent], ["child", "Child", s.payParent], ["inlaw", "Parent-in-law", s.payInlaw], ["member", "Member", s.payMember]];
+    openSheet("Record rambi rambi", `
+      <div class="field"><label>Member</label><select name="memberId">${memberOptions()}</select></div>
+      <div class="field"><label>Loss of</label><div class="checks" id="pk">${kinds.map(([k, l, a], i) => `<label class="chip"><input type="radio" name="kind" value="${k}" data-a="${a}" ${i === 0 ? "checked" : ""}>${l}</label>`).join("")}</div></div>
+      <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" id="pa" value="${s.payParent}" required></div><div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>
+      <div class="note" id="pn"></div>`,
+    (f) => {
+      const amount = num(f.get("amount")); if (amount <= 0) return false;
+      const jam = Math.max(0, groupTotals(f.get("date")).jamii); const fromJamii = Math.min(amount, jam);
+      const k = kinds.find((x) => x[0] === f.get("kind"));
+      S.payouts.push({ id: uid(), memberId: f.get("memberId"), kind: k[0], label: k[1], amount, date: f.get("date") || today(), fromJamii, fromMain: amount - fromJamii });
+      save(); toast("Saved"); render();
+    });
+    const pa = document.getElementById("pa"), pn = document.getElementById("pn");
+    const upd = () => { const j = Math.max(0, groupTotals().jamii), a = num(pa.value); pn.textContent = a > j ? `Jamii has ${money(j)}. ${money(a - j)} will come from the main fund.` : `Paid from the Jamii fund (${money(j)} available).`; };
+    document.getElementById("pk").onchange = (e) => { if (e.target.dataset.a) { pa.value = e.target.dataset.a; upd(); } };
+    pa.oninput = upd; upd();
   }
 
   /* Fines */
   function fineRow(f) {
-    return `<div class="row"><div class="avatar ${f.paid ? "b" : ""}">${esc(initials(mname(f.memberId)))}</div>
-      <div class="main"><div class="title">${esc(mname(f.memberId))}</div><div class="meta">${t("f_" + f.reason)} · ${fdate(f.date)}</div></div>
-      <div class="end">${money(f.amount)}<small>${f.paid ? `<span class="ok-t">${t("paid")}</span>` : ""}</small></div>
-      ${f.paid ? `<button class="btn ghost small" data-act="unpayFine" data-id="${f.id}">↺</button>` : `<button class="btn soft small" data-act="payFine" data-id="${f.id}">${t("markPaid")}</button>`}</div>`;
+    return `<div class="row"><div class="avatar">${esc(initials(mname(f.memberId)))}</div>
+      <div class="main"><div class="title">${esc(mname(f.memberId))}</div><div class="meta">${esc(f.reason)} · ${fdate(f.date)}</div></div>
+      <div class="end">${money(f.amount)}${f.paid ? `<small>Paid</small>` : ""}</div>
+      ${f.paid ? `<button class="btn ghost small" data-act="unpayFine" data-id="${f.id}">Undo</button>` : `<button class="btn soft small" data-act="payFine" data-id="${f.id}">Paid</button>`}</div>`;
   }
   function viewFines() {
-    const list = [...S.fines].sort((a, b) => (a.paid - b.paid) || b.date.localeCompare(a.date));
-    const T = totals();
-    return topbar(t("fines"), "more", `<button class="icon-btn" data-act="addFine" aria-label="add">${ic("plus")}</button>`) + `
-      <div class="stats"><div class="stat p"><div class="ic">${ic("alert")}</div><small>${t("unpaid")}</small><b>${money(T.finesUnpaid)}</b></div>
-      <div class="stat"><div class="ic">${ic("piggy")}</div><small>${t("finesPaid")}</small><b>${money(T.finesPaid)}</b></div></div>
-      <button class="btn block" data-act="addFine" style="margin-bottom:16px">${ic("plus")}${t("addFine")}</button>
-      ${list.length ? `<div class="list">${list.map(fineRow).join("")}</div>` : empty(t("noFines"))}`;
+    const list = [...S.fines].sort((a, b) => (a.paid - b.paid) || b.date.localeCompare(a.date)); const g = groupTotals();
+    return topbar("Fines", "more", `<button class="icon-btn" data-act="addFine" aria-label="Add">${ic("plus")}</button>`) + `
+      <div class="stats two"><div class="stat p"><div class="ic">${ic("alert")}</div><small>Unpaid</small><b>${money(g.unpaidFines)}</b></div>
+      <div class="stat"><div class="ic">${ic("check")}</div><small>Paid since ${fdate(S.settings.openingDate)}</small><b>${money(g.finesIn)}</b></div></div>
+      <button class="btn block" data-act="addFine" style="margin-bottom:16px">${ic("plus")}Add a fine</button>
+      ${list.length ? `<div class="list">${list.map(fineRow).join("")}</div>` : empty("No fines.")}`;
   }
   function fineForm() {
-    if (!S.members.length) { toast(t("noMembers")); return; }
-    const s = S.settings; const reasons = [["lateRepay", s.fineLateRepay], ["late", s.fineLate], ["absent", s.fineAbsent], ["other", ""]];
-    openSheet(t("addFine"), `
-      <div class="field"><label>${t("member")}</label><select name="memberId">${memberOptions()}</select></div>
-      <div class="field"><label>${t("reason")}</label><div class="checks" id="fr">${reasons.map(([r, a], i) => `<label class="chip"><input type="radio" name="reason" value="${r}" data-amt="${a}" ${i === 0 ? "checked" : ""}>${t("f_" + r)}</label>`).join("")}</div></div>
-      <div class="grid2"><div class="field"><label>${t("amount")}</label><input type="number" inputmode="numeric" name="amount" id="fa" value="${s.fineLateRepay}" required min="1"></div>
-      <div class="field"><label>${t("date")}</label><input type="date" name="date" value="${today()}"></div></div>`,
-    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.fines.push({ id: uid(), memberId: f.get("memberId"), reason: f.get("reason"), amount: a, date: f.get("date") || today(), paid: false }); save(); toast(t("saved")); render(); });
-    document.getElementById("fr").onchange = (e) => { if (e.target.dataset.amt) document.getElementById("fa").value = e.target.dataset.amt; };
+    openSheet("Add a fine", `<div class="field"><label>Member</label><select name="memberId">${memberOptions()}</select></div>
+      <div class="field"><label>Reason</label><select name="reason"><option>Missed contribution</option><option>Late repayment</option><option>Other</option></select></div>
+      <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" value="${S.settings.missFine}" required></div><div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>`,
+    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.fines.push({ id: uid(), memberId: f.get("memberId"), reason: f.get("reason"), amount: a, date: f.get("date") || today(), paid: false }); save(); toast("Saved"); render(); });
   }
 
-  /* Share-out */
-  function viewShareout() {
-    const T = totals();
-    const pot = sharePot(T);
-    const perShare = T.sharesN ? pot / T.sharesN : 0;
-    const rows = S.members.map((m) => { const sh = memberShares(m.id); const debt = memberLoanBal(m.id) + memberUnpaidFines(m.id); return { m, sh, debt, gross: sh.n * perShare }; })
-      .filter((r) => r.sh.n > 0).sort((a, b) => b.gross - a.gross);
-    return topbar(t("shareout"), "more") + `
-      <div class="hero"><div class="eyebrow">${t("distributable")}</div><div class="big">${bigMoney(pot)}</div>
-        <div class="split"><div><small>${t("perShare")}</small><b>${money(perShare)}</b></div><div><small>${t("profit")}</small><b>${money(pot - T.sharesV)}</b></div></div></div>
-      <div class="card">
-        <div class="kv"><span>${t("totalSharesN")}</span><b>${T.sharesN} · ${money(T.sharesV)}</b></div>
-        <div class="kv"><span>${t("interestEarned")}</span><b>${money(T.interest)}</b></div>
-        <div class="kv"><span>${t("fines")}</span><b>${money(T.finesPaid + T.finesUnpaid)}</b></div>
-      </div>
-      <div class="note">${t("shareoutNote")}</div>
-      ${T.outstanding >= 1 ? `<div class="note pink">${t("outstandingWarn", { x: money(T.outstanding) })}</div>` : ""}
-      ${rows.length ? `<div class="list">${rows.map((r) => `<a class="row" href="#/member/${r.m.id}"><div class="avatar">${esc(initials(r.m.name))}</div>
-        <div class="main"><div class="title">${esc(r.m.name)}</div><div class="meta">${t("ofShares", { n: r.sh.n })}${r.debt >= 1 ? " · " + t("lessLoan", { x: money(r.debt) }) : ""}</div></div>
-        <div class="end">${money(r.gross - r.debt)}</div></a>`).join("")}</div>` : empty(t("noMeetings"), "pie")}
-      ${rows.length ? `<button class="btn ghost block" data-act="waShareout">${ic("wa")}${t("shareWA")}</button>` : ""}`;
+  /* Bank & expenses */
+  const TX = { bankInterest: "Bank interest", bankCharge: "Bank charges", expense: "Expense" };
+  function txnRow(x) {
+    const sign = x.type === "bankInterest" ? "+" : "−";
+    return `<div class="row"><div class="avatar">${ic(x.type === "expense" ? "doc" : "bank")}</div><div class="main"><div class="title">${esc(x.desc || TX[x.type])}</div><div class="meta">${TX[x.type]}${x.type === "expense" ? " · " + (x.fund === "jamii" ? "Jamii" : "Main fund") : ""} · ${fdate(x.date)}</div></div>
+      <div class="end ${x.type === "bankInterest" ? "" : "bad-t"}">${sign} ${money(x.amount)}</div><button class="icon-btn sm" data-act="delTxn" data-id="${x.id}" aria-label="Delete">×</button></div>`;
   }
-  // The pot as if every loan and fine were settled. Each debt is then taken from that member's payout.
-  function sharePot(T) { return T.loanFund + T.outstanding + T.finesUnpaid; }
-  function shareoutText() {
-    const T = totals(); const pot = sharePot(T); const perShare = T.sharesN ? pot / T.sharesN : 0;
-    const lines = [`*${S.settings.groupName}: ${t("shareout")}*`, `${t("distributable")}: ${money(pot)}`, `${t("perShare")}: ${money(perShare)}`, ""];
-    S.members.forEach((m) => { const n = memberShares(m.id).n; if (n) lines.push(`${m.name}: ${money(n * perShare - memberLoanBal(m.id) - memberUnpaidFines(m.id))}`); });
-    return lines.join("\n");
+  function viewBank() {
+    const g = groupTotals(); const list = [...S.txns].sort((a, b) => b.date.localeCompare(a.date));
+    return topbar("Bank & expenses", "more") + `
+      <div class="stats"><div class="stat"><div class="ic">${ic("bolt")}</div><small>Bank interest</small><b>${money(g.bankInt)}</b></div>
+      <div class="stat p"><div class="ic">${ic("bank")}</div><small>Bank charges</small><b>${money(g.bankChg)}</b></div>
+      <div class="stat p"><div class="ic">${ic("doc")}</div><small>Expenses</small><b>${money(g.expenses)}</b></div>
+      <div class="stat"><div class="ic">${ic("piggy")}</div><small>Bank balance</small><b>${short(g.bank)}</b></div></div>
+      <button class="btn block" data-act="addTxn" style="margin-bottom:16px">${ic("plus")}Add an entry</button>
+      ${list.length ? `<div class="list">${list.map(txnRow).join("")}</div>` : empty("Add bank interest, charges and group spending here so the bank balance stays right.", "bank")}`;
+  }
+  function txnForm() {
+    openSheet("Add an entry", `
+      <div class="field"><label>Type</label><select name="type" id="tt">${Object.entries(TX).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
+      <div class="field" id="tf" hidden><label>Paid from</label><select name="fund"><option value="main">Main fund</option><option value="jamii">Jamii fund</option></select></div>
+      <div class="field"><label>Description</label><input type="text" name="desc" placeholder="optional"></div>
+      <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" required></div><div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>`,
+    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.txns.push({ id: uid(), type: f.get("type"), fund: f.get("type") === "expense" ? f.get("fund") : "main", desc: String(f.get("desc")).trim(), amount: a, date: f.get("date") || today() }); save(); toast("Saved"); render(); });
+    const tt = document.getElementById("tt"); tt.onchange = () => (document.getElementById("tf").hidden = tt.value !== "expense");
   }
 
-  /* Settings */
+  /* ================= Reports ================= */
+  function viewReports() {
+    const list = [...S.months].sort((a, b) => b.month.localeCompare(a.month));
+    return topbar("Month-end reports", "more") +
+      (list.length ? `<div class="list">${list.map((mt) => `<a class="row" href="#/report/${mt.month}">${dblock(mt.month)}<div class="main"><div class="title">${monthLabel(mt.month)}</div><div class="meta">Report as at ${fdate(mt.date)}</div></div>${ic("chev").replace("<svg", '<svg class="chev"')}</a>`).join("")}</div>` : empty("Reports appear here once a month is recorded.", "doc")) +
+      `<a class="btn ghost block" href="#/report/opening">${ic("doc")}Opening balances report</a>`;
+  }
+  function reportData(ym) {
+    const opening = ym === "opening";
+    const upto = opening ? S.settings.openingDate : monthEnd(ym);
+    const mt = opening ? null : S.months.find((m) => m.month === ym);
+    const g = groupTotals(upto);
+    const members = S.members.filter((m) => m.active !== false || memberTotals(m.id, upto).total).sort(byName).map((m, i) => ({ n: i + 1, m, t: memberTotals(m.id, upto), e: mt ? mt.entries[m.id] || {} : null }));
+    const loans = S.loans.filter((l) => !l.closed && l.date <= upto).map((l) => ({ l, L: ledger(l, upto), s: loanStatus(l, upto) })).filter((x) => (x.l.type === "emergency" ? x.L.owed : x.L.balance) >= 1).sort((a, b) => byName(member(a.l.memberId) || { name: "" }, member(b.l.memberId) || { name: "" }));
+    return { ym, opening, upto, mt, g, members, loans, title: opening ? "Opening balances" : monthLabel(ym) };
+  }
+  function viewReport(ym) {
+    if (ym === "latest") { const l = [...S.months].sort((a, b) => b.month.localeCompare(a.month))[0]; ym = l ? l.month : "opening"; }
+    const R = reportData(ym), g = R.g;
+    const sum = (f) => R.members.reduce((a, x) => a + f(x), 0);
+    const T = (x) => `<td class="n">${fmt(x)}</td>`;
+    const bankStmt = R.mt && R.mt.bank !== "" && R.mt.bank != null ? num(R.mt.bank) : null;
+    return `<div class="no-print">${topbar("Report", "reports")}
+      <div class="btn-row" style="margin-bottom:16px"><button class="btn" data-act="printReport">${ic("print")}Save as PDF</button><button class="btn ghost" data-act="excelReport" data-id="${R.ym}">${ic("sheet")}Excel</button></div></div>
+      <div class="report" id="report">
+        <div class="rp-head"><div><div class="rp-kicker">Month-end report</div><h1>${styledName(S.settings.groupName)}</h1></div><div class="rp-date"><b>${esc(R.title)}</b><span>As at ${fdate(R.upto)}</span></div></div>
+        <div class="rp-tiles">
+          <div><small>Bank balance</small><b>${money(g.bank)}</b></div>
+          <div><small>Total contributions</small><b>${money(g.contributions)}</b></div>
+          <div><small>Loans out (principal)</small><b>${money(g.principalOut + g.emergOut)}</b></div>
+          <div><small>Jamii fund</small><b>${money(g.jamii)}</b></div>
+        </div>
+        <h2>Member summary</h2>
+        <div class="rp-scroll"><table><thead><tr><th>#</th><th>Name</th><th>Annual</th><th>Jamii</th><th>Fines paid</th><th>Shares</th><th>Total</th><th>Loan balance</th><th>Interest paid</th></tr></thead>
+        <tbody>${R.members.map((x) => `<tr><td>${x.n}</td><td class="nm">${esc(x.m.name)}</td>${T(x.t.annual)}${T(x.t.jamii)}${T(x.t.fines)}${T(x.t.shares)}<td class="n b">${fmt(x.t.total)}</td><td class="n pk">${x.t.principal >= 1 ? fmt(x.t.principal) : "-"}</td>${T(x.t.interest)}</tr>`).join("")}</tbody>
+        <tfoot><tr><td></td><td>Total</td>${T(sum((x) => x.t.annual))}${T(sum((x) => x.t.jamii))}${T(sum((x) => x.t.fines))}${T(sum((x) => x.t.shares))}${T(sum((x) => x.t.total))}${T(sum((x) => x.t.principal))}${T(sum((x) => x.t.interest))}</tr></tfoot></table></div>
+        ${R.mt ? `<h2>${esc(R.title)} activity</h2>
+        <div class="rp-scroll"><table><thead><tr><th>#</th><th>Name</th><th>Shares</th><th>Jamii</th><th>Loan repaid</th><th>Emergency repaid</th><th>Fine</th></tr></thead>
+        <tbody>${R.members.map((x) => `<tr><td>${x.n}</td><td class="nm">${esc(x.m.name)}</td>${T(num(x.e.shares))}${T(num(x.e.jamii))}${T(num(x.e.repay))}${T(num(x.e.erepay))}<td class="n ${num(x.e.fine) ? "pk" : ""}">${num(x.e.fine) ? fmt(x.e.fine) : "-"}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td></td><td>Total</td>${T(sum((x) => num(x.e.shares)))}${T(sum((x) => num(x.e.jamii)))}${T(sum((x) => num(x.e.repay)))}${T(sum((x) => num(x.e.erepay)))}${T(sum((x) => num(x.e.fine)))}</tr></tfoot></table></div>` : ""}
+        <h2>Outstanding loans</h2>
+        ${R.loans.length ? `<div class="rp-scroll"><table><thead><tr><th>#</th><th>Name</th><th>Type</th><th>Taken</th><th>Instalment</th><th>Principal & interest</th><th>Principal only</th><th>Status</th></tr></thead>
+        <tbody>${R.loans.map((x, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(mname(x.l.memberId))}</td><td>${x.l.type === "emergency" ? "Emergency" : "Loan"}</td><td>${fdate(x.l.origDate || x.l.date)}</td>${T(x.l.instalment)}${T(x.L.owed)}<td class="n b">${fmt(x.L.balance)}</td><td>${{ active: "On track", behind: "Behind", overdue: "Overdue" }[x.s] || ""}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td></td><td>Total</td><td></td><td></td><td></td>${T(R.loans.reduce((a, x) => a + x.L.owed, 0))}${T(R.loans.reduce((a, x) => a + x.L.balance, 0))}<td></td></tr></tfoot></table></div>` : `<p class="muted">No loans outstanding.</p>`}
+        <h2>Funds</h2>
+        <table class="rp-funds"><tbody>
+          <tr><td>Bank balance on ${fdate(S.settings.openingDate)}</td>${T(S.settings.openingBank)}</tr>
+          ${R.opening ? "" : `<tr><td>Contributions received (hisa, Jamii)</td>${T(g.sharesIn + g.jamiiIn)}</tr>
+          <tr><td>Loan repayments received</td>${T(g.repaid)}</tr>
+          <tr><td>Fines received</td>${T(g.finesIn)}</tr>
+          <tr><td>Bank interest less charges</td>${T(g.bankInt - g.bankChg)}</tr>
+          <tr><td>Loans paid out</td><td class="n pk">(${fmt(g.disbursed)})</td></tr>
+          <tr><td>Rambi rambi paid</td><td class="n pk">(${fmt(g.payouts)})</td></tr>
+          <tr><td>Expenses</td><td class="n pk">(${fmt(g.expenses)})</td></tr>`}
+          <tr class="b"><td>Bank balance (system)</td>${T(g.bank)}</tr>
+          ${bankStmt != null ? `<tr><td>Bank balance (statement)</td>${T(bankStmt)}</tr><tr class="${Math.abs(bankStmt - g.bank) >= 1 ? "pk" : ""}"><td>Difference</td>${T(bankStmt - g.bank)}</tr>` : ""}
+          <tr><td>of which Jamii fund</td>${T(g.jamii)}</tr><tr><td>of which main fund</td>${T(g.main)}</tr>
+          <tr><td>Interest earned on loans (all time)</td>${T(g.interestAll)}</tr>
+        </tbody></table>
+        <div class="rp-foot">Prepared ${fdate(today())} · ${esc(S.settings.groupName)}</div>
+      </div>`;
+  }
+  function loadXLSX() {
+    return new Promise((res, rej) => { if (window.XLSX) return res(window.XLSX); const s = document.createElement("script"); s.src = "vendor/xlsx.full.min.js"; s.onload = () => res(window.XLSX); s.onerror = rej; document.head.appendChild(s); });
+  }
+  async function excelReport(ym) {
+    const XLSX = await loadXLSX(); const R = reportData(ym), g = R.g, wb = XLSX.utils.book_new();
+    const r0 = (x) => Math.round(x);
+    const head = [[S.settings.groupName.toUpperCase() + " - REPORT AS AT " + fdate(R.upto).toUpperCase()], []];
+    const m = head.concat([["S/N", "Name", "Annual contribution", "Jamii", "Fines paid", "Shares", "Total", "Loan balance (principal)", "Interest paid"]],
+      R.members.map((x) => [x.n, x.m.name, r0(x.t.annual), r0(x.t.jamii), r0(x.t.fines), r0(x.t.shares), r0(x.t.total), r0(x.t.principal), r0(x.t.interest)]));
+    const tot = (k) => r0(R.members.reduce((a, x) => a + x.t[k], 0));
+    m.push(["", "TOTAL", tot("annual"), tot("jamii"), tot("fines"), tot("shares"), tot("total"), tot("principal"), tot("interest")]);
+    const ws1 = XLSX.utils.aoa_to_sheet(m); ws1["!cols"] = [{ wch: 5 }, { wch: 24 }].concat(Array(7).fill({ wch: 16 })); XLSX.utils.book_append_sheet(wb, ws1, "Summary");
+    if (R.mt) {
+      const a = head.concat([["S/N", "Name", "Shares", "Jamii", "Loan repaid", "Emergency repaid", "Fine"]], R.members.map((x) => [x.n, x.m.name, num(x.e.shares), num(x.e.jamii), num(x.e.repay), num(x.e.erepay), num(x.e.fine)]));
+      const ws = XLSX.utils.aoa_to_sheet(a); ws["!cols"] = [{ wch: 5 }, { wch: 24 }].concat(Array(5).fill({ wch: 16 })); XLSX.utils.book_append_sheet(wb, ws, monthShort(ym) + " activity");
+    }
+    const lo = head.concat([["S/N", "Name", "Type", "Date taken", "Instalment", "Principal & interest", "Principal only", "Status"]],
+      R.loans.map((x, i) => [i + 1, mname(x.l.memberId), x.l.type === "emergency" ? "Emergency" : "Loan", x.l.origDate || x.l.date, r0(x.l.instalment), r0(x.L.owed), r0(x.L.balance), x.s]));
+    lo.push(["", "TOTAL", "", "", "", r0(R.loans.reduce((a, x) => a + x.L.owed, 0)), r0(R.loans.reduce((a, x) => a + x.L.balance, 0)), ""]);
+    const ws3 = XLSX.utils.aoa_to_sheet(lo); ws3["!cols"] = [{ wch: 5 }, { wch: 24 }, { wch: 11 }, { wch: 12 }].concat(Array(4).fill({ wch: 18 })); XLSX.utils.book_append_sheet(wb, ws3, "Loans");
+    const f = head.concat([["Item", "Amount"], ["Opening bank balance", r0(S.settings.openingBank)], ["Contributions received", r0(g.sharesIn + g.jamiiIn)], ["Loan repayments received", r0(g.repaid)], ["Fines received", r0(g.finesIn)], ["Bank interest less charges", r0(g.bankInt - g.bankChg)], ["Loans paid out", -r0(g.disbursed)], ["Rambi rambi paid", -r0(g.payouts)], ["Expenses", -r0(g.expenses)], ["Bank balance (system)", r0(g.bank)], ["Jamii fund", r0(g.jamii)], ["Main fund", r0(g.main)], ["Interest earned on loans", r0(g.interestAll)]]);
+    if (R.mt && R.mt.bank !== "" && R.mt.bank != null) f.push(["Bank balance (statement)", num(R.mt.bank)], ["Difference", r0(num(R.mt.bank) - g.bank)]);
+    const ws4 = XLSX.utils.aoa_to_sheet(f); ws4["!cols"] = [{ wch: 32 }, { wch: 18 }]; XLSX.utils.book_append_sheet(wb, ws4, "Funds");
+    XLSX.writeFile(wb, `${S.settings.groupName.replace(/\W+/g, "-")}-${ym}.xlsx`);
+  }
+
+  /* ================= Settings ================= */
   function viewSettings() {
     const s = S.settings;
-    const f = (k, type = "number", extra = "") => `<div class="field"><label>${t(k === "interestRate" ? "interest" : k === "fineLate" ? "fineLateAmt" : k === "fineAbsent" ? "fineAbsentAmt" : k === "fineLateRepay" ? "fineRepayAmt" : k)}</label><input type="${type}" name="${k}" value="${esc(s[k])}" ${extra}></div>`;
-    return topbar(t("settings"), "more") + `
-      <form id="sf">
-        <div class="card"><h3 style="margin-bottom:12px">${t("rules")}</h3>
-          ${f("groupName", "text", "required")}
-          <div class="grid2">${f("sharePrice")}${f("maxShares", "number", 'min="1"')}</div>
-          <div class="grid2">${f("socialFee")}${f("loanMultiple", "number", 'step="0.5"')}</div>
-          <div class="grid2">${f("interestRate", "number", 'step="0.5"')}${f("cycleStart", "date")}</div>
-          <div class="grid2">${f("fineLate")}${f("fineAbsent")}</div>
-          ${f("fineLateRepay")}
-        </div>
-        <div class="card"><h3 style="margin-bottom:12px">${ic("lock").replace("<svg", '<svg style="width:18px;height:18px;vertical-align:-3px"')} ${t("pin")}</h3>
-          <div class="field" style="margin:0"><input type="password" inputmode="numeric" name="pin" maxlength="4" pattern="\\d{4}" value="${esc(s.pin)}"><div class="hint">${t("pinHint")}</div></div>
-          <div class="field mt" style="margin-bottom:0"><label>${t("language")}</label>${langSwitch()}</div>
-        </div>
-        <button class="btn block" type="submit" style="margin-bottom:14px">${t("save")}</button>
+    const f = (k, label, extra = "") => `<div class="field"><label>${label}</label><input type="number" name="${k}" value="${esc(s[k])}" ${extra}></div>`;
+    return topbar("Settings", "more") + `
+      <form id="setf">
+        <div class="card"><h3>Group</h3>${setupFields(s)}</div>
+        <div class="card"><h3>Contributions</h3><div class="grid2">${f("minShare", "Minimum hisa")}${f("maxShare", "Maximum hisa")}</div>
+          <div class="grid2">${f("jamiiFee", "Jamii a month")}${f("annualFee", "Annual contribution")}</div>
+          <div class="grid2">${f("missFine", "Fine for no hisa")}${f("latePct", "Late repayment fine %")}</div></div>
+        <div class="card"><h3>Loans</h3><div class="grid2">${f("loanRate", "Interest % a year")}${f("loanMax", "Maximum loan")}</div>
+          <div class="grid2">${f("coverRatio", "Loan up to × contributions")}${f("loanMonths", "Usual term (months)")}</div>
+          <div class="grid2">${f("emergMax", "Emergency maximum")}${f("emergRate", "Emergency interest %")}</div>${f("emergMonths", "Emergency term (months)")}</div>
+        <div class="card"><h3>Rambi rambi</h3><div class="grid2">${f("payParent", "Parent or child")}${f("payInlaw", "Parent-in-law")}</div>${f("payMember", "Member")}</div>
+        <div class="card"><h3>PIN lock on this device</h3><div class="field nomargin"><input type="password" inputmode="numeric" name="pin" maxlength="4" value="${esc(s.pin)}" placeholder="4 digits, optional"></div></div>
+        <button class="btn block" type="submit" style="margin-bottom:14px">Save settings</button>
       </form>
       ${onlineCard()}
-      <div class="card pink"><h3 style="margin-bottom:8px">${t("backup")}</h3><p class="muted" style="margin:0 0 14px;font-size:14px">${t("backupText")}</p>
-        <div class="btn-row"><button class="btn blue" id="exp">${ic("dl")}${t("exportB")}</button>
-        <label class="btn ghost">${ic("ul")}${t("importB")}<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>
-      <button class="btn danger block" id="reset">${t("reset")}</button>`;
+      <div class="card"><h3>Backup</h3><p class="muted small nomargin" style="margin-bottom:14px">A file with all the group's records. Keep it private.</p>
+        <div class="btn-row"><button class="btn blue" id="exp">${ic("dl")}Download</button><label class="btn ghost">${ic("ul")}Load a backup<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>
+      <button class="btn danger block" id="reset">${isAdmin() ? "Sign out" : "Erase everything on this device"}</button>`;
   }
   function onlineCard() {
-    const head = `<h3>${ic("cloud").replace("<svg", '<svg style="width:18px;height:18px;vertical-align:-3px;margin-right:4px"')}${t("onlineCard")}</h3>`;
-    if (!sb) return `<div class="card blue">${head}<p class="muted" style="margin:0;font-size:14px">${t("notConfigured")}</p></div>`;
-    if (isAdmin()) return `<div class="card blue">${head}
-      <div class="kv"><span>${t("signedInAs", { x: "" }).trim()}</span><b>${prettyPhone(C.phone)}</b></div>
-      <div class="kv"><span>${t("status")}</span><b>${syncPill()}</b></div>
-      <button class="btn ghost block mt" data-act="logout">${ic("out")}${t("logout")}</button></div>`;
-    return `<form class="card blue" id="of" novalidate>${head}<p class="muted" style="margin:0 0 14px;font-size:14px">${t("goOnlineText")}</p>
-      <div class="field"><label>${t("yourPhone")}</label><input type="tel" name="phone" required placeholder="07xx xxx xxx"></div>
-      <div class="grid2"><div class="field"><label>${t("pinNew")}</label><input type="password" name="pin" inputmode="numeric" maxlength="6" required></div>
-      <div class="field"><label>${t("pinAgain")}</label><input type="password" name="pin2" inputmode="numeric" maxlength="6" required></div></div>
-      <div class="err" id="oerr"></div><button class="btn blue block" type="submit">${ic("cloud")}${t("goOnline")}</button></form>`;
-  }
-  function bindOnline() {
-    const f = document.getElementById("of"); if (!f) return;
-    f.onsubmit = async (e) => {
-      e.preventDefault(); const err = document.getElementById("oerr"); err.textContent = "";
-      const d = new FormData(f); const pin = String(d.get("pin"));
-      if (!normPhone(d.get("phone"))) { f.reportValidity(); return; }
-      if (!/^\d{6}$/.test(pin)) { err.textContent = t("pinShort"); return; }
-      if (pin !== d.get("pin2")) { err.textContent = t("pinMismatch"); return; }
-      const btn = f.querySelector("button"); btn.disabled = true;
-      try { await goOnline(d.get("phone"), pin); toast(t("synced")); render(); }
-      catch (ex) { err.textContent = authError(ex); btn.disabled = false; }
-    };
+    if (!sb) return `<div class="card blue"><h3>Logins</h3><p class="muted small nomargin">Logins are switched off until the database is connected in config.js. Until then the records stay on this device.</p></div>`;
+    if (isAdmin()) return `<div class="card blue"><h3>Logins</h3><div class="kv"><span>Signed in as</span><b>${prettyPhone(C.phone)}</b></div><div class="kv"><span>Status</span><b>${syncPill()}</b></div></div>`;
+    return `<form class="card blue" id="of" novalidate><h3>Put the group online</h3><p class="muted small nomargin" style="margin-bottom:14px">Create the treasurer login. Members can then sign in to see their own records.</p>
+      <div class="field"><label>Phone number</label><input type="tel" name="phone" required></div>
+      <div class="grid2"><div class="field"><label>Password</label><input type="password" name="pw" required minlength="6"></div><div class="field"><label>Repeat</label><input type="password" name="pw2" required></div></div>
+      <div class="err" id="oerr"></div><button class="btn blue block" type="submit">${ic("cloud")}Create treasurer login</button></form>`;
   }
   function bindSettings() {
-    bindOnline();
-    document.getElementById("sf").onsubmit = (e) => {
-      e.preventDefault(); const f = new FormData(e.target); const s = S.settings;
-      ["sharePrice", "maxShares", "socialFee", "loanMultiple", "interestRate", "fineLate", "fineAbsent", "fineLateRepay"].forEach((k) => (s[k] = num(f.get(k))));
-      s.groupName = f.get("groupName").trim() || s.groupName; s.cycleStart = f.get("cycleStart");
-      const pin = f.get("pin").trim(); s.pin = /^\d{4}$/.test(pin) ? pin : "";
+    document.getElementById("setf").onsubmit = (e) => {
+      e.preventDefault(); const f = new FormData(e.target), s = S.settings;
+      readSetup(f);
+      ["minShare", "maxShare", "jamiiFee", "annualFee", "missFine", "latePct", "loanRate", "loanMax", "coverRatio", "loanMonths", "emergMax", "emergRate", "emergMonths", "payParent", "payInlaw", "payMember"].forEach((k) => (s[k] = num(f.get(k))));
+      const pin = String(f.get("pin")).trim(); s.pin = /^\d{4}$/.test(pin) ? pin : "";
       if (s.pin) { unlocked = true; sessionStorage.setItem(UNLOCK_KEY, "1"); }
-      save(); toast(t("saved"));
+      save(); toast("Saved");
+    };
+    const of = document.getElementById("of");
+    if (of) of.onsubmit = async (e) => {
+      e.preventDefault(); const err = document.getElementById("oerr"), d = new FormData(of), pw = String(d.get("pw"));
+      if (!normPhone(d.get("phone"))) { of.reportValidity(); return; }
+      if (pw.length < 6) { err.textContent = "Password needs at least 6 characters"; return; }
+      if (pw !== d.get("pw2")) { err.textContent = "The passwords do not match"; return; }
+      try { await goOnline(d.get("phone"), pw); toast("Saved online"); render(); } catch (ex) { err.textContent = authError(ex); }
     };
     document.getElementById("exp").onclick = () => {
-      const blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" });
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-      a.download = `kikoba-${S.settings.groupName.replace(/\W+/g, "-").toLowerCase()}-${today()}.json`; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      const blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" }), a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = `kikoba-backup-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     };
     document.getElementById("imp").onchange = (e) => {
-      const file = e.target.files[0]; if (!file) return;
-      const r = new FileReader();
+      const file = e.target.files[0]; if (!file) return; const r = new FileReader();
       r.onload = () => {
         try {
           const d = JSON.parse(r.result); if (!d.settings || !Array.isArray(d.members)) throw 0;
-          localStorage.setItem(KEY, JSON.stringify(d)); S = load(); unlocked = true; sessionStorage.setItem(UNLOCK_KEY, "1"); toast(t("restored")); go("home"); render();
-        } catch (err) { toast(t("badFile")); }
+          const pin = S.settings.pin; S = normalise(d); S.settings.pin = pin; save(); toast("Backup loaded"); go("home"); render();
+        } catch (err) { toast("That file is not a kikoba backup"); }
       };
       r.readAsText(file);
     };
-    document.getElementById("reset").onclick = () => { if (isAdmin()) { if (confirm(t("confirmLogout"))) logout(); return; } if (confirm(t("confirmReset"))) { const lang = S.settings.lang; S = blank(); S.settings.lang = lang; save(); go("home"); render(); } };
+    document.getElementById("reset").onclick = () => {
+      if (isAdmin()) { if (confirm("Sign out of this device? The records stay saved online.")) logout(); return; }
+      if (confirm("Erase all records on this device? This cannot be undone.")) { S = blank(); save(); go("home"); render(); }
+    };
   }
 
   /* ================= Member's own view ================= */
   function viewMe() {
     const D = C.statement;
-    const top = `<div class="topbar"><h1>${t("myKikoba")}</h1>${langSwitch()}<button class="icon-btn" data-act="logout" aria-label="logout">${ic("out")}</button></div>`;
-    if (!D) return top + empty(t("noStatement"), "heart");
-    const att = (a) => t(a === "p" ? "present" : a === "l" ? "late" : "absent");
+    const top = `<div class="topbar"><h1>My kikoba</h1><button class="icon-btn" data-act="logout" aria-label="Sign out">${ic("out")}</button></div>`;
+    if (!D) return top + empty("Your records appear after the treasurer saves the next month.", "heart");
+    const t = D.totals;
     return top + `
       <div class="hero">
-        <div class="hero-top"><div><div class="date">${longDate()}</div><h1 class="gname">${esc(t("hello", { x: "" }))}<em>${esc(D.name.split(" ")[0])}</em></h1></div></div>
+        <div class="hero-top"><div><div class="date">${longDate()}</div><h1 class="gname">Habari, <em>${esc(first(D.name))}</em></h1></div></div>
         <div class="hero-rule"></div>
-        <div class="eyebrow">${t("savings")} · ${esc(D.groupName)}</div>
-        <div class="big">${bigMoney(D.savings)}</div>
-        <div class="sub">${t("ofShares", { n: D.shares })}</div>
-        <div class="split">
-          <div><small>${t("expectedPayout")}</small><b>${money(D.payout)}</b></div>
-          <div><small>${t("loansOut")}</small><b>${money(D.loanBal)}</b></div>
-        </div>
+        <div class="eyebrow">My contributions</div><div class="big">${bigMoney(t.total)}</div>
+        <div class="split"><div><small>Loan balance</small><b>${money(t.principal)}</b></div><div><small>Can borrow up to</small><b>${money(D.limit)}</b></div></div>
       </div>
-      <div class="stats">
-        <div class="stat p"><div class="ic">${ic("heart")}</div><small>${t("social")}</small><b>${money(D.social)}</b></div>
-        <div class="stat"><div class="ic">${ic("coins")}</div><small>${t("myLimit")}</small><b>${money(D.limit)}</b></div>
-        <div class="stat p"><div class="ic">${ic("alert")}</div><small>${t("unpaidFines")}</small><b>${money(D.unpaidFines)}</b></div>
-        <div class="stat"><div class="ic">${ic("pie")}</div><small>${t("perShare")}</small><b>${money(D.group.perShare)}</b></div>
-      </div>
-      <div class="section-title"><h2>${t("loans")}</h2></div>
-      ${D.loans.length ? `<div class="list">${D.loans.map((l) => `<div class="row"><div class="avatar">${ic("coins")}</div><div class="main"><div class="title">${money(l.amount)}</div><div class="meta">${fdate(l.date)} · ${t("due")} ${fdate(l.due)}</div><div class="progress"><i style="width:${Math.min(100, (l.paid / l.total) * 100).toFixed(0)}%"></i></div></div><div class="end">${statusPill(l.status)}<small>${money(l.bal)}</small></div></div>`).join("")}</div>` : empty(t("noLoans"), "coins")}
-      <div class="section-title"><h2>${t("contributions")}</h2></div>
-      ${D.history.length ? `<div class="list">${D.history.map((h) => `<div class="row"><div class="avatar b">${ic("cal")}</div><div class="main"><div class="title">${fdate(h.date)}</div><div class="meta">${att(h.att)}</div></div><div class="end">${t("ofShares", { n: h.shares })}<small>${h.social ? t("social") + " ✓" : ""}</small></div></div>`).join("")}</div>` : empty(t("noMeetings"), "cal")}
-      ${D.fines.length ? `<div class="section-title"><h2>${t("fines")}</h2></div><div class="list">${D.fines.map((f) => `<div class="row"><div class="main"><div class="title">${t("f_" + f.reason)}</div><div class="meta">${fdate(f.date)}</div></div><div class="end">${money(f.amount)}<small>${f.paid ? `<span class="ok-t">${t("paid")}</span>` : t("unpaid")}</small></div></div>`).join("")}</div>` : ""}
-      <div class="section-title"><h2>${t("group")}</h2></div>
-      <div class="card">
-        <div class="kv"><span>${t("cashBox")}</span><b>${money(D.group.cash)}</b></div>
-        <div class="kv"><span>${t("loanFund")}</span><b>${money(D.group.loanFund)}</b></div>
-        <div class="kv"><span>${t("socialFund")}</span><b>${money(D.group.socialFund)}</b></div>
-        <div class="kv"><span>${t("activeMembers")}</span><b>${D.group.members}</b></div>
-      </div>
-      <p class="muted" style="text-align:center;font-size:12.5px">${t("updatedAt", { x: fdate(D.updated.slice(0, 10)) })}</p>`;
+      <div class="card"><div class="kv"><span>Annual contribution</span><b>${money(t.annual)}</b></div><div class="kv"><span>Shares (hisa)</span><b>${money(t.shares)}</b></div>
+        <div class="kv"><span>Jamii</span><b>${money(t.jamii)}</b></div><div class="kv"><span>Fines paid</span><b>${money(t.fines)}</b></div><div class="kv"><span>Interest paid</span><b>${money(t.interest)}</b></div>
+        ${t.unpaidFines ? `<div class="kv"><span>Fines to pay</span><b class="bad-t">${money(t.unpaidFines)}</b></div>` : ""}</div>
+      <div class="section-title"><h2>My loans</h2></div>
+      ${D.loans.length ? `<div class="list">${D.loans.map((l) => `<div class="row"><div class="avatar">${ic(l.type === "emergency" ? "bolt" : "coins")}</div><div class="main"><div class="title">${money(l.amount)}${l.type === "emergency" ? " · Emergency" : ""}</div><div class="meta">${fdate(l.date)}${l.instalment ? " · " + money(l.instalment) + " a month" : ""}</div></div><div class="end">${statusPill(l.status)}<small>${l.status === "closed" ? fdate(l.closedDate) : money(l.type === "emergency" ? l.owed : l.balance)}</small></div></div>`).join("")}</div>` : empty("No loans.", "coins")}
+      <div class="section-title"><h2>Recent months</h2></div>
+      ${D.months.length ? `<div class="list">${D.months.map((x) => `<div class="row">${dblock(x.month)}<div class="main"><div class="title">${money(x.shares)}</div><div class="meta">Jamii ${money(x.jamii)}</div></div><div class="end">${x.repay ? money(x.repay) + "<small>repaid</small>" : ""}</div></div>`).join("")}</div>` : empty("Nothing recorded yet.", "cal")}
+      <div class="card"><div class="kv"><span>Group bank balance</span><b>${money(D.group.bank)}</b></div><div class="kv"><span>Jamii fund</span><b>${money(D.group.jamii)}</b></div></div>
+      <p class="muted small center">Updated ${fdate(D.updated.slice(0, 10))}</p>`;
   }
 
   /* ================= Sheet ================= */
   function openSheet(title, body, onSubmit, onDelete) {
     const root = document.getElementById("sheet-root");
     root.innerHTML = `<div class="sheet-bg"><form class="sheet" novalidate><div class="grab"></div><h2>${esc(title)}</h2>${body}
-      <div class="btn-row mt"><button type="button" class="btn ghost" data-close>${t("cancel")}</button><button class="btn" type="submit">${t("save")}</button></div>
-      ${onDelete ? `<button type="button" class="btn danger block mt" data-delete>${t("del")}</button>` : ""}</form></div>`;
-    const bg = root.firstElementChild; const form = bg.querySelector("form");
+      <div class="btn-row mt"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" type="submit">Save</button></div>
+      ${onDelete ? `<button type="button" class="btn danger block mt" data-delete>Delete</button>` : ""}</form></div>`;
+    const bg = root.firstElementChild, form = bg.querySelector("form");
     bg.addEventListener("click", (e) => { if (e.target === bg || e.target.closest("[data-close]")) closeSheet(); });
-    form.onsubmit = (e) => {
-      e.preventDefault();
-      if (!form.checkValidity()) { form.reportValidity(); return; }
-      if (onSubmit(new FormData(form)) !== false) closeSheet();
-    };
-    if (onDelete) form.querySelector("[data-delete]").onclick = () => { if (confirm(t("confirmDelete"))) { closeSheet(); onDelete(); toast(t("deletedT")); } };
-    const first = form.querySelector("input[type=text],input[type=number]"); if (first && window.innerWidth > 700) first.focus();
+    form.onsubmit = (e) => { e.preventDefault(); if (!form.checkValidity()) { form.reportValidity(); return; } if (onSubmit(new FormData(form)) !== false) closeSheet(); };
+    if (onDelete) form.querySelector("[data-delete]").onclick = () => { if (confirm("Delete this? This cannot be undone.")) { closeSheet(); onDelete(); toast("Deleted"); } };
   }
   function closeSheet() { const r = document.getElementById("sheet-root"); if (r) r.innerHTML = ""; }
 
-  /* ================= Global actions ================= */
+  /* ================= Actions ================= */
   document.addEventListener("click", (e) => {
     const el = e.target.closest("[data-act]"); if (!el) return;
-    e.preventDefault();
-    const id = el.dataset.id;
+    e.preventDefault(); const id = el.dataset.id;
     const acts = {
-      addMember: () => memberForm(),
-      editMember: () => memberForm(member(id)),
-      newLoan: () => loanForm(id),
-      repay: () => repayForm(id),
-      delRepay: () => { if (confirm(t("confirmDelete"))) { S.repayments = S.repayments.filter((r) => r.id !== id); save(); render(); } },
-      delLoan: () => { if (confirm(t("confirmDelete"))) { S.loans = S.loans.filter((l) => l.id !== id); S.repayments = S.repayments.filter((r) => r.loanId !== id); save(); toast(t("deletedT")); go("loans"); } },
-      addPayout: () => payoutForm(),
-      delPayout: () => { if (confirm(t("confirmDelete"))) { S.payouts = S.payouts.filter((p) => p.id !== id); save(); render(); } },
+      addMember: () => memberForm(), editMember: () => memberForm(member(id)),
+      newLoan: () => loanForm(id), existingLoan: () => existingLoanForm(id), pastLoan: () => pastLoanForm(id), repay: () => repayForm(id),
+      delRepay: () => { if (confirm("Delete this repayment?")) { S.repayments = S.repayments.filter((r) => r.id !== id); save(); render(); } },
+      delLoan: () => { if (confirm("Delete this loan and its repayments?")) { S.loans = S.loans.filter((l) => l.id !== id); S.repayments = S.repayments.filter((r) => r.loanId !== id && r.offsetBy !== id); save(); toast("Deleted"); go("loans"); } },
+      addPayout: () => payoutForm(), delPayout: () => { if (confirm("Delete this entry?")) { S.payouts = S.payouts.filter((p) => p.id !== id); save(); render(); } },
       addFine: () => fineForm(),
-      payFine: () => { S.fines.find((f) => f.id === id).paid = true; save(); render(); },
-      unpayFine: () => { S.fines.find((f) => f.id === id).paid = false; save(); render(); },
-      waMember: () => wa(memberStatementText(member(id))),
-      waMeeting: () => wa(meetingText(S.meetings.find((m) => m.id === id))),
-      waShareout: () => wa(shareoutText()),
+      payFine: () => { const f = S.fines.find((x) => x.id === id); f.paid = true; f.paidDate = today(); save(); render(); },
+      unpayFine: () => { const f = S.fines.find((x) => x.id === id); f.paid = false; delete f.paidDate; delete f.paidMonth; save(); render(); },
+      addTxn: () => txnForm(), delTxn: () => { if (confirm("Delete this entry?")) { S.txns = S.txns.filter((x) => x.id !== id); save(); render(); } },
+      printReport: () => window.print(),
+      excelReport: () => excelReport(id).catch(() => toast("Could not create the Excel file")),
       waInvite: () => {
-        const m = member(id); const url = location.origin + location.pathname;
-        const msg = t("inviteMsg", { g: S.settings.groupName, u: url, p: prettyPhone(m.phone), c: ensureCode(m) });
-        const p = normPhone(m.phone);
-        window.open(`https://wa.me/${p}?text=` + encodeURIComponent(msg), "_blank");
+        const m = member(id), url = location.origin + location.pathname;
+        const msg = `Karibu ${S.settings.groupName}! Open ${url} and choose "First time? Set my password". Phone: ${prettyPhone(m.phone)}. Join code: ${ensureCode(m)}`;
+        window.open(`https://wa.me/${normPhone(m.phone)}?text=` + encodeURIComponent(msg), "_blank");
       },
-      makeAdmin: async () => {
-        const { data, error } = await sb.rpc("make_admin", { gid: C.groupId, p_phone: normPhone(member(id).phone) });
-        toast(error ? authError(error) : data > 0 ? t("adminDone") : t("adminWait"));
-      },
-      logout: () => { if (confirm(t("confirmLogout"))) logout(); }
+      makeAdmin: async () => { const { data, error } = await sb.rpc("make_admin", { gid: C.groupId, p_phone: normPhone(member(id).phone) }); toast(error ? authError(error) : data > 0 ? "She can now manage the books" : "She must sign in once first"); },
+      logout: () => { if (confirm("Sign out of this device?")) logout(); }
     };
     if (acts[el.dataset.act]) acts[el.dataset.act]();
   });
 
-  /* ================= Demo data ================= */
-  function demoData(lang) {
-    const d = blank(); d.settings.groupName = "Wanawake Imara"; d.settings.lang = lang;
-    const names = ["Mwanaidi Hassan", "Neema Mushi", "Rehema Juma", "Agnes Mrema", "Zawadi Kimaro", "Fatuma Salim", "Upendo Lyimo", "Halima Omari", "Grace Massawe", "Mariam Mohamed", "Esther Swai", "Amina Ally"];
-    const roles = ["chair", "secretary", "treasurer", "keyholder", "keyholder"];
-    const start = new Date(); start.setDate(start.getDate() - 7 * 12);
-    d.settings.cycleStart = start.toISOString().slice(0, 10);
-    d.members = names.map((n, i) => ({ id: "m" + i, name: n, phone: "07" + (54000000 + i * 137911).toString().slice(0, 8), role: roles[i] || "member", joined: d.settings.cycleStart, kin: "", active: true }));
-    let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-    for (let w = 0; w < 12; w++) {
-      const dt = new Date(start); dt.setDate(dt.getDate() + w * 7); const iso = dt.toISOString().slice(0, 10);
-      const mt = { id: "mt" + w, date: iso, notes: "", sharePrice: 2000, entries: {} };
-      d.members.forEach((m) => {
-        const r = rnd(); const att = r < 0.08 ? "a" : r < 0.18 ? "l" : "p";
-        mt.entries[m.id] = { att, shares: att === "a" ? 0 : 1 + Math.floor(rnd() * 5), social: att === "a" ? 0 : 1000 };
-        if (att !== "p") d.fines.push({ id: uid(), memberId: m.id, date: iso, amount: att === "l" ? 500 : 1000, reason: att === "l" ? "late" : "absent", paid: rnd() < 0.7, meetingId: mt.id });
-      });
-      d.meetings.push(mt);
-    }
-    const ld = (w) => d.meetings[w].date;
-    d.loans = [
-      { id: "l1", memberId: "m2", amount: 80000, months: 3, rate: 10, date: ld(3), purpose: "Mtaji wa genge", guarantors: ["m0", "m4"] },
-      { id: "l2", memberId: "m5", amount: 50000, months: 2, rate: 10, date: ld(1), purpose: "Ada ya shule", guarantors: ["m1"] },
-      { id: "l3", memberId: "m8", amount: 120000, months: 4, rate: 10, date: ld(6), purpose: "Kuku wa mayai", guarantors: ["m3", "m6"] }
-    ];
-    d.repayments = [
-      { id: uid(), loanId: "l1", date: ld(7), amount: 35000, meetingId: "mt7" }, { id: uid(), loanId: "l1", date: ld(10), amount: 35000, meetingId: "mt10" },
-      { id: uid(), loanId: "l2", date: ld(5), amount: 30000, meetingId: "mt5" }, { id: uid(), loanId: "l2", date: ld(9), amount: 30000, meetingId: "mt9" },
-      { id: uid(), loanId: "l3", date: ld(10), amount: 40000, meetingId: "mt10" }
-    ];
-    d.payouts = [{ id: uid(), memberId: "m6", reason: "birth", amount: 30000, date: ld(8) }, { id: uid(), memberId: "m10", reason: "funeral", amount: 50000, date: ld(4) }];
-    return d;
-  }
-
   /* ================= Boot ================= */
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
-  }
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   render();
-  // Refresh from the shared database in the background
   (async function refresh() {
     if (!sb || !C.role) return;
     try {
       const { data } = await sb.auth.getSession();
-      if (!data.session) {
-        if (C.dirty) { setSync("off"); return; }
-        const lang = S.settings.lang; C = {}; saveC(); S = blank(); S.settings.lang = lang; save(true); render(); return;
-      }
+      if (!data.session) { if (C.dirty) { setSync("off"); return; } C = {}; saveC(); S = blank(); save(true); render(); return; }
       if (C.role === "member") { await pullStatement(); render(); }
       else if (C.dirty) await push();
       else { const v = C.version; await pullGroup(); if (C.version !== v) render(); }
