@@ -3,7 +3,9 @@
 (function () {
   "use strict";
 
-  const KEY = "kikoba.v2";
+  if (location.hash === "#demo") { sessionStorage.setItem("kikoba.demo", "1"); localStorage.removeItem("kikoba.demo"); history.replaceState(null, "", location.pathname + "#/home"); }
+  const DEMO = sessionStorage.getItem("kikoba.demo") === "1";
+  const KEY = DEMO ? "kikoba.demo" : "kikoba.v2";
   const UNLOCK_KEY = "kikoba.unlocked";
 
   /* ================= Icons ================= */
@@ -49,16 +51,18 @@
         emergMax: 2000000, emergRate: 2, emergMonths: 3,
         payParent: 3000000, payInlaw: 2000000, payMember: 5000000, pin: ""
       },
-      members: [], months: [], loans: [], repayments: [], fines: [], payouts: [], txns: []
+      members: [], months: [], loans: [], repayments: [], fines: [], payouts: [], txns: [], events: [], eventPays: [], profits: []
     };
   }
   function normalise(d) {
     const b = blank();
     const n = Object.assign(b, d || {}, { settings: Object.assign(b.settings, (d && d.settings) || {}) });
-    ["members", "months", "loans", "repayments", "fines", "payouts", "txns"].forEach((k) => { if (!Array.isArray(n[k])) n[k] = []; });
+    ["members", "months", "loans", "repayments", "fines", "payouts", "txns", "events", "eventPays", "profits"].forEach((k) => { if (!Array.isArray(n[k])) n[k] = []; });
     return n;
   }
-  function load() { try { return normalise(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return blank(); } }
+  function load() {
+    try { const raw = localStorage.getItem(KEY); if (!raw && DEMO) return null; return normalise(JSON.parse(raw)); } catch (e) { return blank(); }
+  }
   let S = load();
   function save(noPush) {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("Storage full"); }
@@ -183,17 +187,20 @@
       if (l.type === "emergency") { emergOut += L.balance; owedOut += L.owed; } else { principalOut += L.balance; owedOut += L.owed; }
     }
     jamii += jamiiIn;
-    bank += sharesIn + jamiiIn + annualIn + repaid + finesIn + bankInt - bankChg - expenses - disbursed - payouts;
+    let eventIn = 0, profitPaid = 0;
+    for (const p of S.eventPays) if (p.date <= upto) { eventIn += p.amount; const ev = S.events.find((e) => e.id === p.eventId); if (ev && ev.fund === "jamii") jamii += p.amount; }
+    for (const pr of S.profits) if (pr.date <= upto) profitPaid += pr.lines.reduce((a, l) => a + l.paid, 0);
+    bank += sharesIn + jamiiIn + annualIn + repaid + finesIn + bankInt - bankChg - expenses - disbursed - payouts + eventIn - profitPaid;
     const unpaidFines = S.fines.filter((f) => f.date <= upto && !(f.paid && (f.paidDate || f.date) <= upto)).reduce((a, f) => a + f.amount, 0);
     let contributions = 0, interestAll = 0;
     for (const m of S.members) { const t = memberTotals(m.id, upto); contributions += t.total; interestAll += t.interest; }
-    return { bank, jamii, main: bank - jamii, sharesIn, jamiiIn, repaid, interestIn, finesIn, disbursed, payouts, fromMain, bankInt, bankChg, expenses, principalOut, emergOut, owedOut, unpaidFines, contributions, interestAll };
+    return { bank, jamii, main: bank - jamii, eventIn, profitPaid, sharesIn, jamiiIn, repaid, interestIn, finesIn, disbursed, payouts, fromMain, bankInt, bankChg, expenses, principalOut, emergOut, owedOut, unpaidFines, contributions, interestAll };
   }
 
   /* ================= Cloud (Supabase) ================= */
   const CFG = window.KIKOBA_CONFIG || {};
-  const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
-  const CLOUD_KEY = "kikoba.cloud2";
+  const sb = !DEMO && CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
+  const CLOUD_KEY = DEMO ? "kikoba.cloud.demo" : "kikoba.cloud2";
   let C = (() => { try { return JSON.parse(localStorage.getItem(CLOUD_KEY)) || {}; } catch (e) { return {}; } })();
   const saveC = () => localStorage.setItem(CLOUD_KEY, JSON.stringify(C));
   let syncState = C.dirty ? "off" : "ok";
@@ -311,14 +318,17 @@
     const views = {
       home: viewHome, members: viewMembers, member: () => viewMember(a), months: viewMonths, month: () => viewMonthForm(a),
       loans: viewLoans, loan: () => viewLoan(a), more: viewMore, jamii: viewJamii, fines: viewFines, bank: viewBank,
-      reports: viewReports, report: () => viewReport(a), settings: viewSettings
+      reports: viewReports, report: () => viewReport(a), settings: viewSettings,
+      profit: () => viewProfit(a), events: viewEvents, event: () => viewEvent(a)
     };
     app.innerHTML = `<div class="page">${(views[r] || viewHome)()}</div>`;
     renderTabs(r); window.scrollTo(0, 0);
     if (r === "month") bindMonth();
     if (r === "members") bindSearch();
     if (r === "settings") bindSettings();
+    if (r === "profit" && !a) bindProfit();
     countUp();
+    demoBanner();
   }
   function renderTabs(r) {
     const tabs = document.getElementById("tabs");
@@ -357,7 +367,7 @@
         ${sb ? choice("auth/login", "key", "Sign in") : ""}
         ${sb ? choice("auth/join", "heart", "First time? Set my password") : ""}
         ${choice(sb ? "auth/new" : "setup", "book", "Treasurer: set up the group")}
-      </div></div>`;
+      </div><button class="btn ghost block" data-act="startDemo">${ic("grid")}See a demo</button></div>`;
   }
   function bindWelcome() {}
 
@@ -370,7 +380,7 @@
   function viewSetup() {
     return `<div class="topbar"><a class="icon-btn" href="#/home" aria-label="Back">${ic("back")}</a><h1>Set up the group</h1></div>
       <form id="sf" class="card">${setupFields(S.settings)}<button class="btn block" type="submit">Continue</button></form>
-      <div class="note">Already have a backup file? Set up first, then load it under More, Settings.</div>`;
+      <div class="note">Have the password for the group's records? Continue, then choose "Load the group's records" on the home page.</div>`;
   }
   function bindSetup() { document.getElementById("sf").onsubmit = (e) => { e.preventDefault(); readSetup(new FormData(e.target)); save(); go("home"); render(); }; }
 
@@ -444,11 +454,11 @@
     const last = [...S.months].sort((a, b) => b.month.localeCompare(a.month))[0];
     const attention = S.loans.filter((l) => !l.closed && ["behind", "overdue"].includes(loanStatus(l)));
     const steps = [
-      [S.members.length >= 2, "Add members and their balances", "members"],
+      [S.members.length >= 2, "Load the group's records, or add members", "members"],
       [S.loans.some((l) => l.opening) || S.months.length > 0, "Add current loans", "loans"],
       [S.months.length > 0, "Record the first month", "month/new"]
     ];
-    const setup = steps.every((s) => s[0]) ? "" : `<div class="card setup"><h3>Getting started</h3>${steps.map(([done, label, h], i) => `<a class="step ${done ? "done" : ""}" href="#/${h}"><span>${done ? ic("check") : i + 1}</span>${label}${ic("chev")}</a>`).join("")}</div>`;
+    const setup = steps.every((s) => s[0]) ? "" : `<div class="card setup"><h3>Getting started</h3>${S.members.length < 2 ? `<button class="btn block" data-act="loadRecords" style="margin-bottom:8px">${ic("key")}Load the group's records</button>` : ""}${steps.map(([done, label, h], i) => `<a class="step ${done ? "done" : ""}" href="#/${h}"><span>${done ? ic("check") : i + 1}</span>${label}${ic("chev")}</a>`).join("")}</div>`;
     return `
       <div class="hero">
         <div class="hero-top"><div><div class="date">${longDate()}</div><h1 class="gname">${styledName(S.settings.groupName)}</h1></div><a class="icon-btn ghosty" href="#/settings" aria-label="Settings">${ic("cog")}</a></div>
@@ -857,7 +867,9 @@
     const item = (h, i, title, meta) => `<a class="row" href="#/${h}"><div class="avatar">${ic(i)}</div><div class="main"><div class="title">${title}</div><div class="meta">${meta}</div></div>${ic("chev").replace("<svg", '<svg class="chev"')}</a>`;
     return topbar("More") + `<div class="list">
       ${item("reports", "doc", "Month-end reports", "PDF and Excel")}
+      ${item("profit", "piggy", "Profit share", "Share interest by contributions")}
       ${item("jamii", "heart", "Jamii", money(g.jamii))}
+      ${item("events", "cal", "Trips & events", S.events.length ? S.events.length + " recorded" : "Trips, AGM and other group spending")}
       ${item("fines", "alert", "Fines", money(g.unpaidFines) + " unpaid")}
       ${item("bank", "bank", "Bank & expenses", "Interest, charges, spending")}
       ${item("settings", "cog", "Settings", "Rules, logins, backup")}
@@ -925,7 +937,7 @@
   const TX = { bankInterest: "Bank interest", bankCharge: "Bank charges", expense: "Expense" };
   function txnRow(x) {
     const sign = x.type === "bankInterest" ? "+" : "−";
-    return `<div class="row"><div class="avatar">${ic(x.type === "expense" ? "doc" : "bank")}</div><div class="main"><div class="title">${esc(x.desc || TX[x.type])}</div><div class="meta">${TX[x.type]}${x.type === "expense" ? " · " + (x.fund === "jamii" ? "Jamii" : "Main fund") : ""} · ${fdate(x.date)}</div></div>
+    return `<div class="row"><div class="avatar">${ic(x.type === "expense" ? "doc" : "bank")}</div><div class="main"><div class="title">${esc(x.desc || TX[x.type])}</div><div class="meta">${x.type === "expense" ? (x.fund === "jamii" ? "Jamii" : "Main fund") : TX[x.type]} · ${fdate(x.date)}</div></div>
       <div class="end ${x.type === "bankInterest" ? "" : "bad-t"}">${sign} ${money(x.amount)}</div><button class="icon-btn sm" data-act="delTxn" data-id="${x.id}" aria-label="Delete">×</button></div>`;
   }
   function viewBank() {
@@ -938,14 +950,18 @@
       <button class="btn block" data-act="addTxn" style="margin-bottom:16px">${ic("plus")}Add an entry</button>
       ${list.length ? `<div class="list">${list.map(txnRow).join("")}</div>` : empty("Add bank interest, charges and group spending here so the bank balance stays right.", "bank")}`;
   }
-  function txnForm() {
+  function txnForm(presetEvent) {
     openSheet("Add an entry", `
       <div class="field"><label>Type</label><select name="type" id="tt">${Object.entries(TX).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
       <div class="field" id="tf" hidden><label>Paid from</label><select name="fund"><option value="main">Main fund</option><option value="jamii">Jamii fund</option></select></div>
+      ${S.events.length ? `<div class="field" id="tev" hidden><label>For a trip or event</label><select name="eventId"><option value="">None</option>${S.events.map((e) => `<option value="${e.id}" ${e.id === presetEvent ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></div>` : ""}
       <div class="field"><label>Description</label><input type="text" name="desc" placeholder="optional"></div>
       <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" required></div><div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>`,
-    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.txns.push({ id: uid(), type: f.get("type"), fund: f.get("type") === "expense" ? f.get("fund") : "main", desc: String(f.get("desc")).trim(), amount: a, date: f.get("date") || today() }); save(); toast("Saved"); render(); });
-    const tt = document.getElementById("tt"); tt.onchange = () => (document.getElementById("tf").hidden = tt.value !== "expense");
+    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; const isExp = f.get("type") === "expense"; S.txns.push({ id: uid(), type: f.get("type"), fund: isExp ? f.get("fund") : "main", eventId: isExp ? f.get("eventId") || "" : "", desc: String(f.get("desc")).trim(), amount: a, date: f.get("date") || today() }); save(); toast("Saved"); render(); });
+    const tt = document.getElementById("tt"), tev = document.getElementById("tev");
+    const sync = () => { document.getElementById("tf").hidden = tt.value !== "expense"; if (tev) tev.hidden = tt.value !== "expense"; };
+    if (presetEvent) { tt.value = "expense"; const ev = S.events.find((e) => e.id === presetEvent); document.querySelector('.sheet [name="fund"]').value = ev ? ev.fund : "main"; }
+    tt.onchange = sync; sync();
   }
 
   /* ================= Reports ================= */
@@ -1001,7 +1017,9 @@
           <tr><td>Bank interest less charges</td>${T(g.bankInt - g.bankChg)}</tr>
           <tr><td>Loans paid out</td><td class="n pk">(${fmt(g.disbursed)})</td></tr>
           <tr><td>Rambi rambi paid</td><td class="n pk">(${fmt(g.payouts)})</td></tr>
-          <tr><td>Expenses</td><td class="n pk">(${fmt(g.expenses)})</td></tr>`}
+          <tr><td>Expenses</td><td class="n pk">(${fmt(g.expenses)})</td></tr>
+          ${g.eventIn ? `<tr><td>Trip and event payments from members</td>${T(g.eventIn)}</tr>` : ""}
+          ${g.profitPaid ? `<tr><td>Profit share paid out</td><td class="n pk">(${fmt(g.profitPaid)})</td></tr>` : ""}`}
           <tr class="b"><td>Bank balance (system)</td>${T(g.bank)}</tr>
           ${bankStmt != null ? `<tr><td>Bank balance (statement)</td>${T(bankStmt)}</tr><tr class="${Math.abs(bankStmt - g.bank) >= 1 ? "pk" : ""}"><td>Difference</td>${T(bankStmt - g.bank)}</tr>` : ""}
           <tr><td>of which Jamii fund</td>${T(g.jamii)}</tr><tr><td>of which main fund</td>${T(g.main)}</tr>
@@ -1030,10 +1048,159 @@
       R.loans.map((x, i) => [i + 1, mname(x.l.memberId), x.l.type === "emergency" ? "Emergency" : "Loan", x.l.origDate || x.l.date, r0(x.l.instalment), r0(x.L.owed), r0(x.L.balance), x.s]));
     lo.push(["", "TOTAL", "", "", "", r0(R.loans.reduce((a, x) => a + x.L.owed, 0)), r0(R.loans.reduce((a, x) => a + x.L.balance, 0)), ""]);
     const ws3 = XLSX.utils.aoa_to_sheet(lo); ws3["!cols"] = [{ wch: 5 }, { wch: 24 }, { wch: 11 }, { wch: 12 }].concat(Array(4).fill({ wch: 18 })); XLSX.utils.book_append_sheet(wb, ws3, "Loans");
-    const f = head.concat([["Item", "Amount"], ["Opening bank balance", r0(S.settings.openingBank)], ["Contributions received", r0(g.sharesIn + g.jamiiIn)], ["Loan repayments received", r0(g.repaid)], ["Fines received", r0(g.finesIn)], ["Bank interest less charges", r0(g.bankInt - g.bankChg)], ["Loans paid out", -r0(g.disbursed)], ["Rambi rambi paid", -r0(g.payouts)], ["Expenses", -r0(g.expenses)], ["Bank balance (system)", r0(g.bank)], ["Jamii fund", r0(g.jamii)], ["Main fund", r0(g.main)], ["Interest earned on loans", r0(g.interestAll)]]);
+    const f = head.concat([["Item", "Amount"], ["Opening bank balance", r0(S.settings.openingBank)], ["Contributions received", r0(g.sharesIn + g.jamiiIn)], ["Loan repayments received", r0(g.repaid)], ["Fines received", r0(g.finesIn)], ["Bank interest less charges", r0(g.bankInt - g.bankChg)], ["Loans paid out", -r0(g.disbursed)], ["Rambi rambi paid", -r0(g.payouts)], ["Expenses", -r0(g.expenses)], ["Trip and event payments", r0(g.eventIn)], ["Profit share paid out", -r0(g.profitPaid)], ["Bank balance (system)", r0(g.bank)], ["Jamii fund", r0(g.jamii)], ["Main fund", r0(g.main)], ["Interest earned on loans", r0(g.interestAll)]]);
     if (R.mt && R.mt.bank !== "" && R.mt.bank != null) f.push(["Bank balance (statement)", num(R.mt.bank)], ["Difference", r0(num(R.mt.bank) - g.bank)]);
     const ws4 = XLSX.utils.aoa_to_sheet(f); ws4["!cols"] = [{ wch: 32 }, { wch: 18 }]; XLSX.utils.book_append_sheet(wb, ws4, "Funds");
     XLSX.writeFile(wb, `${S.settings.groupName.replace(/\W+/g, "-")}-${ym}.xlsx`);
+  }
+
+  /* ================= Trips & events ================= */
+  function eventSums(ev) {
+    const pays = S.eventPays.filter((p) => p.eventId === ev.id), costs = S.txns.filter((x) => x.type === "expense" && x.eventId === ev.id);
+    const collected = pays.reduce((a, p) => a + p.amount, 0), cost = costs.reduce((a, x) => a + x.amount, 0);
+    return { pays, costs, collected, cost, net: cost - collected };
+  }
+  function viewEvents() {
+    const list = [...S.events].sort((a, b) => b.date.localeCompare(a.date));
+    return topbar("Trips & events", "more", `<button class="icon-btn" data-act="addEvent" aria-label="Add">${ic("plus")}</button>`) +
+      `<button class="btn block" data-act="addEvent" style="margin-bottom:16px">${ic("plus")}New trip or event</button>` +
+      (list.length ? `<div class="list">${list.map((ev) => { const x = eventSums(ev); return `<a class="row" href="#/event/${ev.id}">${dblock(ev.date.slice(0, 7))}<div class="main"><div class="title">${esc(ev.name)}</div><div class="meta">Paid from ${ev.fund === "jamii" ? "Jamii" : "main fund"} · members paid ${short(x.collected)}</div></div><div class="end">${money(x.cost)}<small>cost</small></div></a>`; }).join("")}</div>`
+        : empty("Record trips, the AGM and other group spending here. Members' own payments towards a trip can be tracked too.", "cal"));
+  }
+  function viewEvent(id) {
+    const ev = S.events.find((e) => e.id === id); if (!ev) return topbar("Trips & events", "events") + empty("Not found");
+    const x = eventSums(ev);
+    const byMember = {}; x.pays.forEach((p) => (byMember[p.memberId] = (byMember[p.memberId] || 0) + p.amount));
+    return topbar("", "events", `<button class="icon-btn" data-act="editEvent" data-id="${id}" aria-label="Edit">${ic("edit")}</button>`) + `
+      <div class="hero"><div class="hero-top"><div><div class="date">${fdate(ev.date)} · from ${ev.fund === "jamii" ? "Jamii" : "main fund"}</div><h1 class="gname">${styledName(ev.name)}</h1></div></div>
+        <div class="hero-rule"></div><div class="eyebrow">Total cost</div><div class="big">${bigMoney(x.cost)}</div>
+        <div class="split"><div><small>Paid by members</small><b>${money(x.collected)}</b></div><div><small>Covered by the group</small><b>${money(Math.max(0, x.net))}</b></div></div></div>
+      <div class="btn-row" style="margin-bottom:6px"><button class="btn" data-act="addTxn" data-id="${id}">${ic("plus")}Add a cost</button><button class="btn ghost" data-act="addEventPay" data-id="${id}">${ic("users")}Member payment</button></div>
+      <div class="section-title"><h2>Costs</h2></div>
+      ${x.costs.length ? `<div class="list">${x.costs.sort((a, b) => b.date.localeCompare(a.date)).map(txnRow).join("")}</div>` : empty("No costs yet.", "doc")}
+      <div class="section-title"><h2>Member payments</h2></div>
+      ${x.pays.length ? `<div class="list">${Object.entries(byMember).sort((a, b) => b[1] - a[1]).map(([mid, amt]) => `<div class="row"><div class="avatar">${esc(initials(mname(mid)))}</div><div class="main"><div class="title">${esc(mname(mid))}</div><div class="meta">${x.pays.filter((p) => p.memberId === mid).map((p) => fdate(p.date)).join(", ")}</div></div><div class="end">${money(amt)}</div><button class="icon-btn sm" data-act="delEventPay" data-id="${x.pays.filter((p) => p.memberId === mid).slice(-1)[0].id}" aria-label="Delete latest">×</button></div>`).join("")}</div>` : empty("No member payments.", "users")}`;
+  }
+  function eventForm(ev) {
+    const isNew = !ev; ev = ev || { fund: "jamii", date: today() };
+    openSheet(isNew ? "New trip or event" : "Edit", `<div class="field"><label>Name</label><input type="text" name="name" required value="${esc(ev.name || "")}" placeholder="Zanzibar trip"></div>
+      <div class="grid2"><div class="field"><label>Date</label><input type="date" name="date" value="${ev.date}"></div>
+      <div class="field"><label>Paid from</label><select name="fund"><option value="jamii" ${ev.fund === "jamii" ? "selected" : ""}>Jamii fund</option><option value="main" ${ev.fund === "main" ? "selected" : ""}>Main fund</option></select></div></div>`,
+    (f) => { const d = { name: String(f.get("name")).trim(), date: f.get("date") || today(), fund: f.get("fund") }; if (!d.name) return false;
+      if (isNew) { const e = Object.assign({ id: uid() }, d); S.events.push(e); save(); go("event/" + e.id); } else { Object.assign(S.events.find((x) => x.id === ev.id), d); save(); render(); } },
+    isNew ? null : () => { S.events = S.events.filter((x) => x.id !== ev.id); S.eventPays = S.eventPays.filter((p) => p.eventId !== ev.id); S.txns.forEach((t) => { if (t.eventId === ev.id) t.eventId = ""; }); save(); go("events"); });
+  }
+  function eventPayForm(eventId) {
+    openSheet("Member payment", `<div class="field"><label>Member</label><select name="memberId">${memberOptions()}</select></div>
+      <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" required></div><div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>`,
+    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.eventPays.push({ id: uid(), eventId, memberId: f.get("memberId"), amount: a, date: f.get("date") || today() }); save(); toast("Saved"); render(); });
+  }
+
+  /* ================= Profit share ================= */
+  const dayAfter = (d) => { const x = new Date(d + "T00:00:00"); x.setDate(x.getDate() + 1); return iso(x); };
+  let PF = null; // preview state
+  function profitDefaults() {
+    const last = [...S.profits].sort((a, b) => b.to.localeCompare(a.to))[0];
+    const lastMonth = [...S.months].sort((a, b) => b.month.localeCompare(a.month))[0];
+    return { from: last ? dayAfter(last.to) : dayAfter(S.settings.openingDate), to: lastMonth ? lastMonth.date : today(), other: {}, date: today() };
+  }
+  // Profit = loan interest + bank interest - bank charges - main-fund expenses (not trips) in the period,
+  // shared by each member's contributions excluding fines (annual + Jamii + hisa), as the AGM report does.
+  function profitCalc(from, to, other = {}) {
+    let interest = 0, bankNet = 0, exp = 0;
+    for (const l of S.loans) { if (l.closed) continue; for (const x of ledger(l, to).rows) if (x.r.date >= from) interest += x.interest; }
+    for (const x of S.txns) {
+      if (x.date < from || x.date > to) continue;
+      if (x.type === "bankInterest") bankNet += x.amount; else if (x.type === "bankCharge") bankNet -= x.amount; else if (x.fund !== "jamii" && !x.eventId) exp += x.amount;
+    }
+    const profit = interest + bankNet - exp;
+    const ms = S.members.filter((m) => m.active !== false).sort(byName).map((m) => { const t = memberTotals(m.id, to); return { m, base: t.annual + t.jamii + t.shares, fines: t.unpaidFines }; });
+    const totalBase = ms.reduce((a, x) => a + x.base, 0) || 1;
+    const lines = ms.map((x) => { const share = (profit * x.base) / totalBase; const o = num(other[x.m.id]); return { memberId: x.m.id, base: x.base, ratio: x.base / totalBase, share, fines: x.fines, other: o, paid: Math.max(0, share - x.fines - o) }; });
+    return { from, to, interest, bankNet, exp, profit, lines, totalBase };
+  }
+  function profitTable(P, editable) {
+    const T = (x) => `<td class="n">${fmt(x)}</td>`; const sum = (k) => P.lines.reduce((a, l) => a + l[k], 0);
+    return `<div class="rp-tiles"><div><small>Interest on loans</small><b>${money(P.interest)}</b></div><div><small>Bank interest less charges</small><b>${money(P.bankNet)}</b></div>
+        <div><small>Group expenses</small><b>${money(P.exp)}</b></div><div><small>Profit to share</small><b>${money(P.profit)}</b></div></div>
+      <h2>Allocation</h2>
+      <div class="rp-scroll"><table><thead><tr><th>#</th><th>Name</th><th>Contributions</th><th>Share %</th><th>Profit share</th><th>Unpaid fines</th><th>Other deductions</th><th>To be paid</th></tr></thead>
+      <tbody>${P.lines.map((l, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(mname(l.memberId))}</td>${T(l.base)}<td class="n">${(l.ratio * 100).toFixed(2)}%</td>${T(l.share)}<td class="n ${l.fines ? "pk" : ""}">${l.fines ? fmt(l.fines) : "-"}</td>
+        ${editable ? `<td class="n"><input class="cell" type="number" data-other="${l.memberId}" value="${l.other || ""}" placeholder="0"></td>` : `<td class="n">${l.other ? fmt(l.other) : "-"}</td>`}<td class="n b">${fmt(l.paid)}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td></td><td>Total</td>${T(P.totalBase || sum("base"))}<td class="n">100%</td>${T(sum("share"))}${T(sum("fines"))}${T(sum("other"))}${T(sum("paid"))}</tr></tfoot></table></div>`;
+  }
+  function viewProfit(id) {
+    if (id) {
+      const pr = S.profits.find((x) => x.id === id); if (!pr) return topbar("Profit share", "profit") + empty("Not found");
+      return `<div class="no-print">${topbar("Profit share", "profit")}<div class="btn-row" style="margin-bottom:16px"><button class="btn" data-act="printReport">${ic("print")}Save as PDF</button><button class="btn ghost" data-act="excelProfit" data-id="${pr.id}">${ic("sheet")}Excel</button></div></div>
+        <div class="report"><div class="rp-head"><div><div class="rp-kicker">Profit share · paid ${fdate(pr.date)}</div><h1>${styledName(S.settings.groupName)}</h1></div><div class="rp-date"><b>${fdate(pr.from)} to ${fdate(pr.to)}</b><span>Shared by contributions</span></div></div>
+        ${profitTable(pr, false)}<div class="rp-foot">Prepared ${fdate(today())} · ${esc(S.settings.groupName)}</div></div>
+        <button class="btn danger block mt no-print" data-act="delProfit" data-id="${pr.id}">Delete this record</button>`;
+    }
+    if (!PF) PF = profitDefaults();
+    const P = profitCalc(PF.from, PF.to, PF.other);
+    const hist = [...S.profits].sort((a, b) => b.date.localeCompare(a.date));
+    return `<div class="no-print">${topbar("Profit share", "more")}
+      <div class="card blue"><div class="grid2"><div class="field"><label>From</label><input type="date" id="pfrom" value="${PF.from}"></div><div class="field"><label>To</label><input type="date" id="pto" value="${PF.to}"></div></div>
+        <p class="muted small nomargin">Interest earned in these dates, plus bank interest, less charges and group expenses, shared by each member's contributions excluding fines.</p></div>
+      <div class="btn-row" style="margin-bottom:16px"><button class="btn" data-act="printReport">${ic("print")}Save as PDF</button><button class="btn ghost" data-act="excelProfit" data-id="preview">${ic("sheet")}Excel</button></div></div>
+      <div class="report"><div class="rp-head"><div><div class="rp-kicker">Profit share</div><h1>${styledName(S.settings.groupName)}</h1></div><div class="rp-date"><b>${fdate(PF.from)} to ${fdate(PF.to)}</b><span>Shared by contributions</span></div></div>
+      ${profitTable(P, true)}<div class="rp-foot">Prepared ${fdate(today())} · ${esc(S.settings.groupName)}</div></div>
+      <div class="card mt no-print"><h3>Record the payout</h3><p class="muted small nomargin" style="margin-bottom:12px">Takes the amounts paid out of the bank balance and marks the deducted fines as paid.</p>
+        <div class="grid2"><div class="field nomargin"><label>Date paid</label><input type="date" id="pdate" value="${PF.date}"></div><button class="btn" data-act="recordProfit" style="align-self:end">Record payout</button></div></div>
+      ${hist.length ? `<div class="section-title no-print"><h2>Past profit shares</h2></div><div class="list no-print">${hist.map((pr) => `<a class="row" href="#/profit/${pr.id}">${dblock(pr.to.slice(0, 7))}<div class="main"><div class="title">${fdate(pr.from)} to ${fdate(pr.to)}</div><div class="meta">Paid ${fdate(pr.date)}</div></div><div class="end">${money(pr.lines.reduce((a, l) => a + l.paid, 0))}</div></a>`).join("")}</div>` : ""}`;
+  }
+  function bindProfit() {
+    const f = document.getElementById("pfrom"), t = document.getElementById("pto"), d = document.getElementById("pdate");
+    if (!f) return;
+    f.onchange = () => { PF.from = f.value; render(); }; t.onchange = () => { PF.to = t.value; render(); }; d.onchange = () => (PF.date = d.value);
+    document.querySelectorAll("[data-other]").forEach((inp) => (inp.onchange = () => { PF.other[inp.dataset.other] = num(inp.value); const y = window.scrollY; render(); window.scrollTo(0, y); }));
+  }
+  function recordProfit() {
+    const P = profitCalc(PF.from, PF.to, PF.other);
+    if (P.profit <= 0) { toast("There is no profit to share for these dates"); return; }
+    if (!confirm(`Record a payout of ${money(P.lines.reduce((a, l) => a + l.paid, 0))}?`)) return;
+    const id = uid(), date = PF.date || today();
+    S.profits.push({ id, from: P.from, to: P.to, date, interest: P.interest, bankNet: P.bankNet, exp: P.exp, profit: P.profit, totalBase: P.totalBase, lines: P.lines });
+    for (const l of P.lines) if (l.fines) S.fines.forEach((fi) => { if (fi.memberId === l.memberId && !fi.paid && fi.date <= P.to) { fi.paid = true; fi.paidDate = date; fi.paidProfit = id; } });
+    PF = null; save(); toast("Payout recorded"); go("profit/" + id);
+  }
+  async function excelProfit(id) {
+    const XLSX = await loadXLSX(); const P = id === "preview" ? profitCalc(PF.from, PF.to, PF.other) : S.profits.find((x) => x.id === id);
+    const r0 = Math.round;
+    const rows = [[S.settings.groupName.toUpperCase() + " - PROFIT SHARE " + fdate(P.from).toUpperCase() + " TO " + fdate(P.to).toUpperCase()], [],
+      ["Interest on loans", r0(P.interest)], ["Bank interest less charges", r0(P.bankNet)], ["Group expenses", -r0(P.exp)], ["Profit to share", r0(P.profit)], [],
+      ["S/N", "Name", "Contributions (excl. fines)", "Share %", "Profit share", "Unpaid fines", "Other deductions", "To be paid"]];
+    P.lines.forEach((l, i) => rows.push([i + 1, mname(l.memberId), r0(l.base), +(l.ratio * 100).toFixed(2), r0(l.share), r0(l.fines), r0(l.other), r0(l.paid)]));
+    const s = (k) => r0(P.lines.reduce((a, l) => a + l[k], 0));
+    rows.push(["", "TOTAL", s("base"), 100, s("share"), s("fines"), s("other"), s("paid")]);
+    const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(rows); ws["!cols"] = [{ wch: 28 }, { wch: 24 }].concat(Array(6).fill({ wch: 16 }));
+    XLSX.utils.book_append_sheet(wb, ws, "Profit share"); XLSX.writeFile(wb, `${S.settings.groupName.replace(/\W+/g, "-")}-profit-share-${P.to}.xlsx`);
+  }
+
+  /* ================= Group records (encrypted in the repo) ================= */
+  const b64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+  async function unlockRecords(password) {
+    const res = await fetch("data/group.enc.json", { cache: "no-store" }); if (!res.ok) throw new Error("missing");
+    const f = await res.json();
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password.trim()), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(f.salt), iterations: f.iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(f.iv) }, key, b64(f.data));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+  function recordsForm() {
+    openSheet("Load the group's records", `<p class="muted small nomargin" style="margin-bottom:14px">The 12 members with their balances and current loans from the September 2026 report. Enter the password you were given.</p>
+      <div class="field"><label>Password</label><input type="text" name="pw" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="xxxx-xxxx-xxxx-xxxx"></div><div class="err" id="rerr"></div>
+      ${S.members.length ? `<div class="note pink">This replaces the ${S.members.length} members already on this device.</div>` : ""}`,
+    (f) => {
+      const err = document.getElementById("rerr"); err.textContent = "Unlocking...";
+      unlockRecords(String(f.get("pw"))).then((d) => {
+        const keep = { pin: S.settings.pin }; const name = S.settings.groupName;
+        S = normalise(d); S.settings.pin = keep.pin; if (name) S.settings.groupName = name;
+        save(); closeSheet(); toast("Records loaded"); go("home"); render();
+      }).catch(() => { err.textContent = "That password did not work"; });
+      return false;
+    });
   }
 
   /* ================= Settings ================= */
@@ -1055,7 +1222,8 @@
       </form>
       ${onlineCard()}
       <div class="card"><h3>Backup</h3><p class="muted small nomargin" style="margin-bottom:14px">A file with all the group's records. Keep it private.</p>
-        <div class="btn-row"><button class="btn blue" id="exp">${ic("dl")}Download</button><label class="btn ghost">${ic("ul")}Load a backup<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>
+        <div class="btn-row"><button class="btn blue" id="exp">${ic("dl")}Download</button><label class="btn ghost">${ic("ul")}Load a backup<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
+        <button class="btn soft block mt" data-act="loadRecords">${ic("key")}Load the group's records</button></div>
       <button class="btn danger block" id="reset">${isAdmin() ? "Sign out" : "Erase everything on this device"}</button>`;
   }
   function onlineCard() {
@@ -1153,7 +1321,15 @@
       addFine: () => fineForm(),
       payFine: () => { const f = S.fines.find((x) => x.id === id); f.paid = true; f.paidDate = today(); save(); render(); },
       unpayFine: () => { const f = S.fines.find((x) => x.id === id); f.paid = false; delete f.paidDate; delete f.paidMonth; save(); render(); },
-      addTxn: () => txnForm(), delTxn: () => { if (confirm("Delete this entry?")) { S.txns = S.txns.filter((x) => x.id !== id); save(); render(); } },
+      addTxn: () => txnForm(id), loadRecords: () => recordsForm(),
+      addEvent: () => eventForm(), editEvent: () => eventForm(S.events.find((e) => e.id === id)),
+      addEventPay: () => eventPayForm(id),
+      delEventPay: () => { if (confirm("Delete this payment?")) { S.eventPays = S.eventPays.filter((x) => x.id !== id); save(); render(); } },
+      recordProfit: () => recordProfit(),
+      delProfit: () => { if (confirm("Delete this profit share record? Fines it marked as paid go back to unpaid.")) { const pr = S.profits.find((x) => x.id === id); S.fines.forEach((f) => { if (f.paidProfit === id) { f.paid = false; delete f.paidDate; delete f.paidProfit; } }); S.profits = S.profits.filter((x) => x.id !== id); save(); go("profit"); } },
+      excelProfit: () => excelProfit(id).catch(() => toast("Could not create the Excel file")),
+      exitDemo: () => { sessionStorage.removeItem("kikoba.demo"); localStorage.removeItem("kikoba.demo"); location.href = location.pathname; },
+      startDemo: () => { location.href = location.pathname + "#demo"; location.reload(); }, delTxn: () => { if (confirm("Delete this entry?")) { S.txns = S.txns.filter((x) => x.id !== id); save(); render(); } },
       printReport: () => window.print(),
       excelReport: () => excelReport(id).catch(() => toast("Could not create the Excel file")),
       waInvite: () => {
@@ -1167,7 +1343,68 @@
     if (acts[el.dataset.act]) acts[el.dataset.act]();
   });
 
+  /* ================= Demo ================= */
+  function demoBanner() {
+    if (!DEMO || document.getElementById("demo-bar")) return;
+    const b = document.createElement("div"); b.id = "demo-bar"; b.className = "demo-bar no-print";
+    b.innerHTML = `<span><b>Demo</b> · sample group, nothing here is real</span><button data-act="exitDemo">Exit</button>`;
+    document.body.prepend(b); document.body.classList.add("has-demo");
+  }
+  // A made-up group: 12 members, opening balances on 31 Aug 2026, then Sep to Nov 2026 recorded month by month
+  function demoData() {
+    let seed = 11; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    const pick = (a) => a[Math.floor(rnd() * a.length)];
+    S = blank(); const st = S.settings;
+    Object.assign(st, { groupName: "Ladies Kikoba", openingDate: "2026-08-31", openingBank: 52400000, openingJamii: 4500000 });
+    const names = ["Amina Juma", "Beatrice Mushi", "Catherine Lyimo", "Dorothy Kimaro", "Elizabeth Swai", "Faraja Massawe", "Grace Mrema", "Halima Said", "Imani Mollel", "Joyce Temba", "Khadija Omari", "Lucy Shirima"];
+    const roles = { "Grace Mrema": "Chairperson", "Joyce Temba": "Secretary", "Catherine Lyimo": "Treasurer" };
+    const monthly = {};
+    names.forEach((n, i) => {
+      const id = "d" + i; monthly[id] = pick([200000, 200000, 400000, 400000, 1000000, 2000000]);
+      const shares = Math.round((8 + rnd() * 40) * 10) * 100000;
+      S.members.push({ id, name: n, phone: "07" + String(54100000 + i * 731117).slice(0, 8), role: roles[n] || "", active: true,
+        open: { annual: 3000000, shares, jamii: 1800000 + Math.round(rnd() * 25) * 10000, fines: rnd() < 0.5 ? 0 : Math.round(rnd() * 90) * 10000, interest: Math.round((0.2 + rnd() * 5.5) * 1e6) } });
+    });
+    const loanPlan = [[0, 70000000, "2026-03-02", 0.72], [1, 50000000, "2025-01-31", 0.18], [2, 15000000, "2025-03-03", 0.22], [4, 40000000, "2025-03-28", 0.27],
+      [5, 70000000, "2025-12-28", 0.64], [7, 33600000, "2026-04-28", 0.82], [8, 70000000, "2026-06-01", 0.85], [10, 34800000, "2026-06-30", 0.92], [11, 37800000, "2026-08-01", 0.97]];
+    for (const [i, orig, d, frac] of loanPlan) S.loans.push({ id: "dl" + i, memberId: "d" + i, type: "normal", opening: true, amount: Math.round(orig * frac), origAmount: orig, origDate: d, date: st.openingDate, months: 24, rate: 10, instalment: Math.round(pmt(orig, 10, 24)) });
+    S.loans.push({ id: "de1", memberId: "d4", type: "emergency", opening: true, amount: 2000000, origAmount: 2000000, origDate: "2026-08-10", date: st.openingDate, months: 3, rate: 2, instalment: 680000 });
+    const months = ["2026-09", "2026-10", "2026-11"];
+    months.forEach((ym, k) => {
+      if (ym === "2026-10") {
+        // New loan for Joyce, which also clears nothing; emergency loan for Halima
+        S.loans.push({ id: "dn1", memberId: "d9", type: "normal", amount: 20000000, months: 24, rate: 10, instalment: Math.round(pmt(20000000, 10, 24)), date: "2026-10-06" });
+        S.loans.push({ id: "dn2", memberId: "d7", type: "emergency", amount: 1500000, months: 3, rate: 2, instalment: 510000, date: "2026-10-18" });
+      }
+      const date = monthEnd(ym), mid = "dm" + k, entries = {};
+      for (const m of S.members) {
+        const e = { shares: monthly[m.id], jamii: st.jamiiFee, repay: 0, erepay: 0, fine: 0 };
+        if (ym === "2026-10" && m.id === "d3") e.shares = 0;
+        const nl = S.loans.find((l) => l.memberId === m.id && l.type === "normal" && l.date <= date && ledger(l).balance >= 1);
+        const el = S.loans.find((l) => l.memberId === m.id && l.type === "emergency" && l.date < date && ledger(l).owed >= 1);
+        if (nl) { e.repay = nl.instalment; if (ym === "2026-11" && m.id === "d10") e.repay = Math.round(nl.instalment / 2); S.repayments.push({ id: uid(), loanId: nl.id, date, amount: e.repay, monthId: mid }); }
+        if (el) { e.erepay = Math.min(el.instalment, Math.round(ledger(el).owed)); S.repayments.push({ id: uid(), loanId: el.id, date, amount: e.erepay, monthId: mid }); }
+        if (e.shares <= 0) e.fine += st.missFine;
+        if (nl && e.repay < nl.instalment) e.fine += Math.round((st.latePct / 100) * (nl.instalment - e.repay));
+        if (e.fine) S.fines.push({ id: uid(), memberId: m.id, date, amount: e.fine, reason: e.shares <= 0 ? "Missed contribution" : "Late repayment", paid: ym === "2026-10", paidDate: ym === "2026-10" ? "2026-11-30" : undefined, monthId: mid });
+        entries[m.id] = e;
+      }
+      S.months.push({ id: mid, month: ym, date, entries, bank: "", notes: "" });
+      S.txns.push({ id: uid(), type: "bankInterest", fund: "main", desc: "", amount: 118000 + k * 4000, date });
+      S.txns.push({ id: uid(), type: "bankCharge", fund: "main", desc: "", amount: 11800, date });
+    });
+    S.payouts.push({ id: uid(), memberId: "d6", kind: "parent", label: "Parent", amount: 3000000, date: "2026-10-12", fromJamii: 3000000, fromMain: 0 });
+    S.events.push({ id: "dev1", name: "Zanzibar trip", date: "2026-11-21", fund: "jamii" });
+    ["d0", "d1", "d4", "d5", "d6", "d9", "d11"].forEach((m, i) => S.eventPays.push({ id: uid(), eventId: "dev1", memberId: m, amount: i % 3 ? 1500000 : 2000000, date: i < 4 ? "2026-09-28" : "2026-10-30" }));
+    S.txns.push({ id: uid(), type: "expense", fund: "jamii", eventId: "dev1", desc: "Hotel deposit", amount: 9805000, date: "2026-10-05" });
+    S.txns.push({ id: uid(), type: "expense", fund: "jamii", eventId: "dev1", desc: "Boat fare", amount: 1690000, date: "2026-11-15" });
+    S.txns.push({ id: uid(), type: "expense", fund: "main", eventId: "", desc: "Quarterly meeting lunch", amount: 375000, date: "2026-09-26" });
+    S.months[2].bank = Math.round(groupTotals(monthEnd("2026-11")).bank);
+    return S;
+  }
+
   /* ================= Boot ================= */
+  if (!S) { S = demoData(); localStorage.setItem(KEY, JSON.stringify(S)); }
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   render();
   (async function refresh() {

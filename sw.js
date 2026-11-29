@@ -1,4 +1,4 @@
-const CACHE = "kikoba-v9";
+const CACHE = "kikoba-v10";
 const ASSETS = ["./", "index.html", "styles.css", "app.js", "manifest.json", "icon.svg", "icon-192.png", "icon-512.png", "config.js", "vendor/xlsx.full.min.js"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
