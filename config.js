@@ -1,7 +1,7 @@
-// Paste your Supabase project details here (Project Settings > API).
-// The anon key is safe to publish: access is controlled by the rules in supabase/schema.sql.
-// Leave both empty to use the app on one phone only, without logins.
+// Supabase project: ladies-kikoba (Frankfurt).
+// The publishable key is safe to publish: what each person can read or change is
+// enforced by the rules in supabase/schema.sql, not by this key.
 window.KIKOBA_CONFIG = {
-  supabaseUrl: "",
-  supabaseAnonKey: ""
+  supabaseUrl: "https://acqysfaukapfeiljwueh.supabase.co",
+  supabaseAnonKey: "sb_publishable_HGaWwOQAXEZbfjSQd8dRYA_22lEdOnq"
 };

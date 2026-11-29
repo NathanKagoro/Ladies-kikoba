@@ -292,6 +292,7 @@
     const m = String((e && e.message) || e);
     if (m === "noAccess") return "This login is not linked to a kikoba yet";
     if (/bad_code/.test(m)) return "Phone number or join code is wrong";
+    if (/locked/.test(m)) return "Too many wrong codes for this number. Try again tomorrow or ask the treasurer.";
     if (/invalid login|credentials/i.test(m)) return fallback || "Phone number or password is wrong";
     if (/fetch|network|failed to/i.test(m)) return "Could not connect. Check the internet and try again.";
     return m;
@@ -417,8 +418,8 @@
         if (mode === "new") { readSetup(d); await goOnline(phone, pw); save(true); }
         else if (mode === "join") {
           await signUpOrIn(phone, pw);
-          const { error } = await sb.rpc("claim_member", { p_phone: normPhone(phone), p_code: String(d.get("code")).trim() });
-          if (error) { await sb.auth.signOut(); throw error; }
+          const { data: linked, error } = await sb.rpc("claim_member", { p_phone: normPhone(phone), p_code: String(d.get("code")).trim() });
+          if (error || !(linked > 0)) { await sb.auth.signOut(); throw error || new Error(linked === -1 ? "locked" : "bad_code"); }
           const { data } = await sb.auth.getUser(); await resolveAccess(data.user);
         } else { await resolveAccess(await signIn(phone, pw)); }
         unlocked = true; sessionStorage.setItem(UNLOCK_KEY, "1"); go("home"); render();

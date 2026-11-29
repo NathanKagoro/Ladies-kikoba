@@ -105,17 +105,30 @@ begin
   return v;
 end $$;
 
--- A member links her login using the phone number and join code from the katibu.
+-- Failed join-code attempts, to stop anyone guessing codes.
+create table if not exists public.claim_failures (
+  phone text not null,
+  at timestamptz not null default now()
+);
+create index if not exists claim_failures_phone_at on public.claim_failures (phone, at);
+alter table public.claim_failures enable row level security;
+
+-- A member links her login using the phone number and join code from the treasurer.
+-- Returns the number of groups linked, 0 for a wrong code, -1 when the phone is locked
+-- after 10 wrong tries in 24 hours.
 create or replace function public.claim_member(p_phone text, p_code text) returns integer
 language plpgsql security definer set search_path = public as $$
 declare n integer;
 begin
   if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if (select count(*) from claim_failures where phone = p_phone and at > now() - interval '24 hours') >= 10 then
+    return -1;
+  end if;
   insert into member_links (user_id, group_id, phone)
     select auth.uid(), c.group_id, c.phone from member_codes c where c.phone = p_phone and c.code = p_code
   on conflict (user_id, group_id) do update set phone = excluded.phone;
   get diagnostics n = row_count;
-  if n = 0 then raise exception 'bad_code'; end if;
+  if n = 0 then insert into claim_failures (phone) values (p_phone); end if;
   return n;
 end $$;
 
@@ -132,7 +145,14 @@ begin
   return n;
 end $$;
 
-revoke all on function public.create_group(jsonb) from anon;
-revoke all on function public.save_group(uuid, jsonb, integer, jsonb, jsonb) from anon;
-revoke all on function public.claim_member(text, text) from anon;
-revoke all on function public.make_admin(uuid, text) from anon;
+-- Only signed-in people may call these; each also checks who is calling.
+revoke all on function public.create_group(jsonb) from public, anon;
+revoke all on function public.save_group(uuid, jsonb, integer, jsonb, jsonb) from public, anon;
+revoke all on function public.claim_member(text, text) from public, anon;
+revoke all on function public.make_admin(uuid, text) from public, anon;
+grant execute on function public.create_group(jsonb) to authenticated;
+grant execute on function public.save_group(uuid, jsonb, integer, jsonb, jsonb) to authenticated;
+grant execute on function public.claim_member(text, text) to authenticated;
+grant execute on function public.make_admin(uuid, text) to authenticated;
+revoke all on function public.is_admin(uuid) from public, anon;
+grant execute on function public.is_admin(uuid) to authenticated;

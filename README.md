@@ -20,10 +20,9 @@ This repository holds only the app's code. No member data is stored here.
 - With Supabase connected (below), records live in the group's private database. The treasurer and other admins see everything; each member can only read her own statement. The rules that enforce this are in `supabase/schema.sql`.
 - Keep backup files private. Never commit them to this repository.
 
-## Switching on logins
-1. Create a free project at supabase.com.
-2. In **SQL Editor**, paste `supabase/schema.sql` and run it.
-3. In **Authentication > Sign In / Providers > Email**, turn **off** "Confirm email" (logins use a phone number and password).
-4. In **Project Settings > API**, copy the Project URL and the anon public key into `config.js`, then push.
+## Logins
+Connected to the Supabase project **ladies-kikoba** (Frankfurt). The tables and access rules in `supabase/schema.sql` are applied there.
 
-The treasurer then opens the app, chooses **Treasurer: set up the group**, and adds the members and their balances (or loads a backup file). Each member gets a join code from her profile page, which she uses once with her phone number to set her password.
+The treasurer opens the app, chooses **Treasurer: set up the group**, creates her login, then loads the group's records (or adds members). Each member gets a join code from her profile page, which she uses once with her phone number to set her password. After 10 wrong codes for a phone number, that number is locked for 24 hours.
+
+Supabase setting this relies on: **Authentication > Sign In / Providers > Email > Confirm email** must be off, because logins use a phone number and password rather than a real email address.
