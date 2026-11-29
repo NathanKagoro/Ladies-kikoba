@@ -316,14 +316,14 @@
       bare(viewWelcome()); bindWelcome(); return;
     }
     const views = {
-      home: viewHome, members: viewMembers, member: () => viewMember(a), months: viewMonths, month: () => viewMonthForm(a),
+      home: viewHome, members: viewMembers, member: () => viewMember(a), months: viewMonths, month: () => viewMonth(a), monthall: () => viewMonthForm(a),
       loans: viewLoans, loan: () => viewLoan(a), more: viewMore, jamii: viewJamii, fines: viewFines, bank: viewBank,
       reports: viewReports, report: () => viewReport(a), settings: viewSettings,
       profit: () => viewProfit(a), events: viewEvents, event: () => viewEvent(a)
     };
     app.innerHTML = `<div class="page">${(views[r] || viewHome)()}</div>`;
     renderTabs(r); window.scrollTo(0, 0);
-    if (r === "month") bindMonth();
+    if (r === "monthall") bindMonth();
     if (r === "members") bindSearch();
     if (r === "settings") bindSettings();
     if (r === "profit" && !a) bindProfit();
@@ -456,7 +456,7 @@
     const steps = [
       [S.members.length >= 2, "Load the group's records, or add members", "members"],
       [S.loans.some((l) => l.opening) || S.months.length > 0, "Add current loans", "loans"],
-      [S.months.length > 0, "Record the first month", "month/new"]
+      [S.months.length > 0, "Record the first payment", "months"]
     ];
     const setup = steps.every((s) => s[0]) ? "" : `<div class="card setup"><h3>Getting started</h3>${S.members.length < 2 ? `<button class="btn block" data-act="loadRecords" style="margin-bottom:8px">${ic("key")}Load the group's records</button>` : ""}${steps.map(([done, label, h], i) => `<a class="step ${done ? "done" : ""}" href="#/${h}"><span>${done ? ic("check") : i + 1}</span>${label}${ic("chev")}</a>`).join("")}</div>`;
     return `
@@ -472,7 +472,7 @@
       </div>
       ${setup}
       <div class="quick">
-        <a href="#/month/new"><span>${ic("cal")}</span>Record month</a>
+        <a href="#" data-act="pay"><span>${ic("plus")}</span>Record payment</a>
         <a href="#" data-act="newLoan"><span>${ic("coins")}</span>New loan</a>
         <a href="#/report/${last ? last.month : "latest"}"><span>${ic("doc")}</span>Month report</a>
       </div>
@@ -572,16 +572,153 @@
     for (const id in mt.entries) { const e = mt.entries[id]; shares += num(e.shares); jamii += num(e.jamii); repay += num(e.repay) + num(e.erepay); if (num(e.shares) > 0) n++; }
     return { shares, jamii, repay, n, total: shares + jamii + repay };
   }
+  const activeCount = () => S.members.filter((m) => m.active !== false).length;
   function monthRow(mt) {
     const x = monthTotals(mt);
-    return `<a class="row" href="#/month/${mt.id}">${dblock(mt.month)}<div class="main"><div class="title">${monthLabel(mt.month)}</div><div class="meta">${x.n} contributed · shares ${short(x.shares)}</div></div><div class="end">${money(x.total)}</div></a>`;
+    return `<a class="row" href="#/month/${mt.id}">${dblock(mt.month)}<div class="main"><div class="title">${monthLabel(mt.month)}</div>
+      <div class="meta">${x.n} of ${activeCount()} paid hisa${mt.closed ? " · closed" : ""}</div>
+      <div class="figs"><span>Hisa <b>${short(x.shares)}</b></span><span>Jamii <b>${short(x.jamii)}</b></span><span>Loans <b>${short(x.repay)}</b></span></div></div>
+      <div class="end">${short(x.total)}<small>received</small></div></a>`;
+  }
+  function currentYm() {
+    const t = today().slice(0, 7), first = nextMonth(S.settings.openingDate.slice(0, 7));
+    return t < first ? first : t;
   }
   function viewMonths() {
     const list = [...S.months].sort((a, b) => b.month.localeCompare(a.month));
-    return topbar("Monthly", null, `<a class="icon-btn" href="#/month/new" aria-label="New">${ic("plus")}</a>`) +
-      `<a class="btn block" href="#/month/new" style="margin-bottom:16px">${ic("cal")}Record a month</a>` +
-      (list.length ? `<div class="list">${list.map(monthRow).join("")}</div>` : empty("Each month, record what every member brought: hisa, Jamii and loan repayments.", "cal"));
+    return topbar("Monthly", null, `<button class="icon-btn" data-act="pay" aria-label="Record payment">${ic("plus")}</button>`) +
+      `<div class="btn-row" style="margin-bottom:16px"><button class="btn" data-act="pay">${ic("plus")}Record a payment</button><a class="btn ghost" href="#/monthall/new">${ic("users")}Everyone at once</a></div>` +
+      (list.length ? `<div class="list">${list.map(monthRow).join("")}</div>` : empty("Record each member's payment as it comes in: hisa, Jamii and loan repayments.", "cal"));
   }
+
+  /* What a member owed for a month, and what she has paid towards it */
+  function monthDue(mid, mt) {
+    const own = S.repayments.filter((r) => r.monthId === mt.id);
+    const prevEnd = monthEnd(prevMonth(mt.month));
+    const due = (type) => {
+      // Due if the loan existed before this month started and still had something to pay then
+      const l = S.loans.filter((x) => x.memberId === mid && x.type === type && !x.closed && x.date <= prevEnd)
+        .find((x) => { const L = ledger(x, prevEnd); return (type === "emergency" ? L.owed : L.balance) >= 1; });
+      if (!l) return null;
+      const before = ledger(l, prevEnd);
+      const amount = type === "emergency" ? Math.min(l.instalment, before.owed) : Math.min(l.instalment, before.balance * (1 + l.rate / 1200));
+      const paid = own.filter((r) => r.loanId === l.id).reduce((a, r) => a + r.amount, 0);
+      return { loan: l, amount, paid };
+    };
+    const e = mt.entries[mid] || {};
+    return { shares: num(e.shares), jamii: num(e.jamii), normal: due("normal"), emerg: due("emergency") };
+  }
+  function prevMonth(ym) { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 2, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+  function memberMonthStatus(mid, mt) {
+    const d = monthDue(mid, mt);
+    const loanOk = (x) => !x || x.paid >= x.amount - 1;
+    const all = d.shares > 0 && d.jamii > 0 && loanOk(d.normal) && loanOk(d.emerg);
+    const none = !d.shares && !d.jamii && !(d.normal && d.normal.paid) && !(d.emerg && d.emerg.paid);
+    return { d, state: all ? "paid" : none ? "none" : "part" };
+  }
+  function finesFor(mid, mt) {
+    const s = S.settings, d = monthDue(mid, mt); let f = 0;
+    if (d.shares <= 0) f += s.missFine;
+    for (const x of [d.normal, d.emerg]) if (x && x.paid < x.amount - 1) f += (s.latePct / 100) * (x.amount - x.paid);
+    return Math.round(f);
+  }
+  function syncMonthFines(mt) {
+    const old = S.fines.filter((f) => f.monthId === mt.id);
+    S.fines = S.fines.filter((f) => f.monthId !== mt.id);
+    for (const id in mt.entries) {
+      const e = mt.entries[id]; if (num(e.fine) <= 0) continue;
+      const prev = old.find((f) => f.memberId === id);
+      S.fines.push({ id: prev ? prev.id : uid(), memberId: id, date: mt.date, amount: num(e.fine), reason: num(e.shares) <= 0 ? "Missed contribution" : "Late repayment", paid: prev ? prev.paid : false, paidDate: prev ? prev.paidDate : undefined, monthId: mt.id });
+    }
+  }
+  function viewMonth(id) {
+    if (id === "new") { setTimeout(() => paymentForm(), 0); return viewMonths(); }
+    const mt = S.months.find((m) => m.id === id); if (!mt) return topbar("Monthly", "months") + empty("Month not found");
+    const x = monthTotals(mt);
+    const ms = S.members.filter((m) => m.active !== false || mt.entries[m.id]).sort(byName).map((m) => ({ m, ...memberMonthStatus(m.id, mt) }));
+    const order = { none: 0, part: 1, paid: 2 }; ms.sort((a, b) => order[a.state] - order[b.state] || byName(a.m, b.m));
+    const paidN = ms.filter((r) => r.state === "paid").length;
+    const pending = ms.map((r) => ({ r, f: finesFor(r.m.id, mt) })).filter((z) => z.f > 0);
+    const applied = S.fines.filter((f) => f.monthId === mt.id);
+    const pill = (st) => `<span class="pill ${st === "paid" ? "ok" : st === "part" ? "pink" : "bad"}">${{ paid: "Paid", part: "Part paid", none: "Not yet" }[st]}</span>`;
+    const parts = (d) => [d.shares ? `Hisa ${short(d.shares)}` : "", d.jamii ? `Jamii ${short(d.jamii)}` : "", d.normal ? `Loan ${short(d.normal.paid)} of ${short(d.normal.amount)}` : "", d.emerg ? `Emergency ${short(d.emerg.paid)} of ${short(d.emerg.amount)}` : ""].filter(Boolean).join(" · ") || "Nothing yet";
+    return topbar(monthLabel(mt.month), "months", `<a class="icon-btn" href="#/monthall/${mt.id}" aria-label="Edit all">${ic("edit")}</a>`) + `
+      <div class="hero">
+        <div class="head"><div class="eyebrow">Received in ${monthLabel(mt.month)}</div><span class="sync"><i></i>${paidN} of ${ms.length} fully paid</span></div>
+        <div class="big">${bigMoney(x.total)}</div>
+        <div class="split"><div><small>Hisa and Jamii</small><b>${money(x.shares + x.jamii)}</b></div><div><small>Loan repayments</small><b>${money(x.repay)}</b></div></div>
+      </div>
+      <div class="btn-row" style="margin-bottom:6px"><button class="btn" data-act="pay" data-ym="${mt.month}">${ic("plus")}Record a payment</button><a class="btn ghost" href="#/report/${mt.month}">${ic("doc")}Report</a></div>
+      <div class="section-title"><h2>Members</h2></div>
+      <div class="list">${ms.map((r) => `<a class="row" href="#" data-act="pay" data-id="${r.m.id}" data-ym="${mt.month}"><div class="avatar">${esc(initials(r.m.name))}</div>
+        <div class="main"><div class="title">${esc(r.m.name)}</div><div class="meta">${parts(r.d)}</div></div><div class="end">${pill(r.state)}</div></a>`).join("")}</div>
+      <div class="card ${applied.length ? "" : "pink"}"><h3>Close the month</h3>
+        ${applied.length ? `<p class="muted small nomargin">Fines applied: ${applied.length}, total ${money(applied.reduce((a, f) => a + f.amount, 0))}. Applying again updates them if payments came in late.</p>`
+          : `<p class="muted small nomargin">When the month is over, apply fines: ${short(S.settings.missFine)} for no hisa and ${S.settings.latePct}% of any instalment not paid.</p>`}
+        ${pending.length ? `<div class="kv mt"><span>Would apply now</span><b>${pending.length} ${pending.length === 1 ? "fine" : "fines"} · ${money(pending.reduce((a, z) => a + z.f, 0))}</b></div>` : `<div class="kv mt"><span>Would apply now</span><b>None</b></div>`}
+        <button class="btn block mt" data-act="applyFines" data-id="${mt.id}">${ic("check")}${applied.length ? "Update fines" : "Apply fines and close"}</button></div>`;
+  }
+  function applyFines(id) {
+    const mt = S.months.find((m) => m.id === id);
+    for (const m of S.members.filter((x) => x.active !== false)) {
+      const f = finesFor(m.id, mt);
+      if (!mt.entries[m.id]) { if (!f) continue; mt.entries[m.id] = { shares: 0, jamii: 0, repay: 0, erepay: 0, fine: 0 }; }
+      mt.entries[m.id].fine = f;
+    }
+    mt.closed = true; syncMonthFines(mt); save(); toast("Fines applied"); render();
+  }
+  function paymentForm(mid, ym) {
+    if (!S.members.length) { toast("Add members first"); return; }
+    ym = ym || currentYm();
+    openSheet("Record a payment", `
+      <div class="field"><label>Member</label><select name="memberId" id="pm">${memberOptions(mid)}</select></div>
+      <div class="grid2"><div class="field"><label>For month</label><input type="month" name="month" id="pmo" value="${ym}" min="${nextMonth(S.settings.openingDate.slice(0, 7))}"></div>
+      <div class="field"><label>Date received</label><input type="date" name="date" value="${today()}"></div></div>
+      <div class="note" id="pstat"></div>
+      <div class="field"><label>Hisa</label><input type="number" inputmode="numeric" name="shares" id="psh" value="0" min="0" step="100000">
+        <div class="chips mt">${[200000, 400000, 1000000, 2000000].map((v) => `<button type="button" data-q="${v}">${short(v)}</button>`).join("")}</div></div>
+      <label class="chip" id="pj"><input type="checkbox" name="jamii"> <span id="pjt"></span></label>
+      <div class="field" id="pln"><label id="plnl">Loan repayment</label><input type="number" inputmode="numeric" name="repay" id="prp" value="0"></div>
+      <div class="field" id="pen"><label id="penl">Emergency loan repayment</label><input type="number" inputmode="numeric" name="erepay" id="per" value="0"></div>
+      <label class="chip" id="pf"><input type="checkbox" name="clearFines"> <span id="pft"></span></label>`,
+    (f) => {
+      const id = f.get("memberId"), month = f.get("month") || ym;
+      const sh = num(f.get("shares")), jm = f.get("jamii") ? S.settings.jamiiFee : 0, rp = num(f.get("repay")), er = num(f.get("erepay"));
+      if (!sh && !jm && !rp && !er && !f.get("clearFines")) { toast("Enter an amount"); return false; }
+      let mt = S.months.find((m) => m.month === month);
+      if (!mt) { mt = { id: uid(), month, date: monthEnd(month), entries: {}, bank: "", notes: "" }; S.months.push(mt); }
+      const e = mt.entries[id] || (mt.entries[id] = { shares: 0, jamii: 0, repay: 0, erepay: 0, fine: 0 });
+      const d = monthDue(id, mt);
+      e.shares += sh; e.jamii += jm;
+      if (rp && d.normal) { e.repay += rp; S.repayments.push({ id: uid(), loanId: d.normal.loan.id, date: mt.date, amount: rp, monthId: mt.id }); }
+      if (er && d.emerg) { e.erepay += er; S.repayments.push({ id: uid(), loanId: d.emerg.loan.id, date: mt.date, amount: er, monthId: mt.id }); }
+      (e.pays || (e.pays = [])).push({ date: f.get("date") || today(), shares: sh, jamii: jm, repay: rp, erepay: er });
+      if (f.get("clearFines")) S.fines.forEach((fi) => { if (fi.memberId === id && !fi.paid) { fi.paid = true; fi.paidDate = f.get("date") || today(); fi.paidMonth = mt.id; } });
+      if (mt.closed) { e.fine = finesFor(id, mt); syncMonthFines(mt); }
+      save(); toast("Payment saved"); go("month/" + mt.id); render();
+    });
+    const $ = (i) => document.getElementById(i);
+    const upd = () => {
+      const id = $("pm").value, month = $("pmo").value || ym;
+      const mt = S.months.find((m) => m.month === month) || { id: "_", month, date: monthEnd(month), entries: {} };
+      const d = monthDue(id, mt);
+      const done = [d.shares ? "hisa " + money(d.shares) : "", d.jamii ? "Jamii" : ""].filter(Boolean);
+      $("pstat").textContent = done.length ? "Already paid for " + monthLabel(month) + ": " + done.join(", ") : "Nothing paid yet for " + monthLabel(month);
+      if (!$("psh").dataset.touched) $("psh").value = d.shares ? 0 : (lastShares(id) || S.settings.minShare);
+      paintChips();
+      $("pj").hidden = d.jamii > 0; $("pj").querySelector("input").checked = !d.jamii; $("pjt").textContent = "Jamii " + money(S.settings.jamiiFee);
+      $("pln").hidden = !d.normal; $("pen").hidden = !d.emerg;
+      if (d.normal) { const left = Math.max(0, Math.round(d.normal.amount - d.normal.paid)); $("plnl").textContent = "Loan repayment (instalment " + money(d.normal.amount) + (d.normal.paid ? ", " + money(d.normal.paid) + " paid" : "") + ")"; $("prp").value = left; }
+      if (d.emerg) { const left = Math.max(0, Math.round(d.emerg.amount - d.emerg.paid)); $("penl").textContent = "Emergency repayment (instalment " + money(d.emerg.amount) + ")"; $("per").value = left; }
+      const unpaid = S.fines.filter((fi) => fi.memberId === id && !fi.paid).reduce((a, fi) => a + fi.amount, 0);
+      $("pf").hidden = !unpaid; $("pft").textContent = "Also pays her fines (" + money(unpaid) + ")";
+    };
+    const paintChips = () => document.querySelectorAll(".sheet [data-q]").forEach((b) => b.classList.toggle("on", Number(b.dataset.q) === num($("psh").value)));
+    document.querySelectorAll(".sheet [data-q]").forEach((b) => (b.onclick = () => { $("psh").value = b.dataset.q; $("psh").dataset.touched = "1"; paintChips(); }));
+    $("psh").oninput = () => { $("psh").dataset.touched = "1"; paintChips(); };
+    $("pm").onchange = () => { delete $("psh").dataset.touched; upd(); }; $("pmo").onchange = upd; upd();
+  }
+  function lastShares(mid) { const m = [...S.months].sort((a, b) => b.month.localeCompare(a.month)).find((x) => x.entries[mid] && num(x.entries[mid].shares) > 0); return m ? num(m.entries[mid].shares) : 0; }
 
   let draft = null;
   function suggestedFine(id) {
@@ -634,7 +771,7 @@
         ${unpaid || cleared ? `<div class="mline"><span>Pay earlier fines<small>${money(unpaid)} owed</small></span><label class="toggle"><input type="checkbox" data-clear ${cleared ? "checked" : ""}><span></span></label></div>` : ""}
       </div>`;
     }).join("");
-    return topbar(existing ? monthLabel(draft.month) : "Record a month", "months") + `
+    return topbar(existing ? "Edit " + monthLabel(draft.month) : "Record everyone at once", existing ? "month/" + existing.id : "months") + `
       <div class="card blue">
         <div class="grid2"><div class="field"><label>Month</label><input type="month" id="mmonth" value="${draft.month}" ${existing ? "disabled" : ""}></div>
         <div class="field"><label>Bank statement balance</label><input type="number" id="mbank" value="${draft.bank || ""}" placeholder="optional"></div></div>
@@ -706,7 +843,7 @@
     }
     const rec = { id: mid, month: draft.month, date: draft.date, entries, bank: draft.bank === "" ? "" : num(draft.bank), notes: draft.notes || "" };
     const i = S.months.findIndex((m) => m.id === mid); if (i >= 0) S.months[i] = rec; else S.months.push(rec);
-    save(); toast("Month saved"); go("months");
+    save(); toast("Month saved"); go("month/" + mid);
   }
 
   /* ================= Loans ================= */
@@ -1321,6 +1458,7 @@
       addFine: () => fineForm(),
       payFine: () => { const f = S.fines.find((x) => x.id === id); f.paid = true; f.paidDate = today(); save(); render(); },
       unpayFine: () => { const f = S.fines.find((x) => x.id === id); f.paid = false; delete f.paidDate; delete f.paidMonth; save(); render(); },
+      pay: () => paymentForm(id, el.dataset.ym), applyFines: () => applyFines(id),
       addTxn: () => txnForm(id), loadRecords: () => recordsForm(),
       addEvent: () => eventForm(), editEvent: () => eventForm(S.events.find((e) => e.id === id)),
       addEventPay: () => eventPayForm(id),
