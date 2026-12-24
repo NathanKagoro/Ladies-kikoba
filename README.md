@@ -17,12 +17,12 @@ Records for the Ladies Kikoba savings group: monthly contributions, loans, Jamii
 ## Where the data lives
 This repository holds only the app's code. No member data is stored here.
 - Without a database, records stay in the browser of the device that entered them.
-- With Supabase connected (below), records live in the group's private database. The treasurer and other admins see everything; each member can only read her own statement. The rules that enforce this are in `supabase/schema.sql`.
+- With the database connected (below), records live in the group's private Neon database. The treasurer and other admins see everything; each member can only read her own statement. The rules that enforce this are in `neon/schema.sql`.
 - Keep backup files private. Never commit them to this repository.
 
 ## Logins
-Connected to the Supabase project **ladies-kikoba** (Frankfurt). The tables and access rules in `supabase/schema.sql` are applied there.
+Connected to the Neon project **ladies-kikoba** (Frankfurt), with Neon Auth for logins and the Neon Data API for reads and saves. The tables and access rules in `neon/schema.sql` are applied there.
 
 The treasurer opens the app, chooses **Treasurer: set up the group**, creates her login, then loads the group's records (or adds members). Each member gets a join code from her profile page, which she uses once with her phone number to set her password. After 10 wrong codes for a phone number, that number is locked for 24 hours.
 
-Supabase setting this relies on: **Authentication > Sign In / Providers > Email > Confirm email** must be off, because logins use a phone number and password rather than a real email address.
+Neon setting this relies on: **Auth > Email verification** must stay off, because logins use a phone number and password rather than a real email address.

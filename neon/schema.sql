@@ -1,4 +1,6 @@
--- Kikoba shared database. Run this once in Supabase: SQL Editor > New query > paste > Run.
+-- Kikoba shared database (Neon project: ladies-kikoba, Frankfurt).
+-- Needs Neon Auth and the Data API turned on first: they create auth.uid() and the
+-- authenticated role used here. Run once in the Neon console SQL Editor.
 -- Model: admins (katibu, mwenyekiti, mweka hazina) hold the full group books.
 -- Each member can only read her own statement, which the admin app publishes on every save.
 
@@ -14,7 +16,7 @@ create table if not exists public.groups (
 
 create table if not exists public.group_admins (
   group_id uuid not null references public.groups(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null, -- a Neon Auth user id (neon_auth."user".id)
   primary key (group_id, user_id)
 );
 
@@ -28,7 +30,7 @@ create table if not exists public.member_codes (
 
 -- Which login belongs to which member (by phone) in which group.
 create table if not exists public.member_links (
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null, -- a Neon Auth user id (neon_auth."user".id)
   group_id uuid not null references public.groups(id) on delete cascade,
   phone text not null,
   primary key (user_id, group_id)
@@ -55,16 +57,16 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 drop policy if exists "admins read group" on public.groups;
-create policy "admins read group" on public.groups for select using (public.is_admin(id));
+create policy "admins read group" on public.groups for select to authenticated using (public.is_admin(id));
 
 drop policy if exists "see own admin rows" on public.group_admins;
-create policy "see own admin rows" on public.group_admins for select using (user_id = auth.uid() or public.is_admin(group_id));
+create policy "see own admin rows" on public.group_admins for select to authenticated using (user_id = auth.uid() or public.is_admin(group_id));
 
 drop policy if exists "see own links" on public.member_links;
-create policy "see own links" on public.member_links for select using (user_id = auth.uid() or public.is_admin(group_id));
+create policy "see own links" on public.member_links for select to authenticated using (user_id = auth.uid() or public.is_admin(group_id));
 
 drop policy if exists "read own statement" on public.statements;
-create policy "read own statement" on public.statements for select using (
+create policy "read own statement" on public.statements for select to authenticated using (
   public.is_admin(group_id) or exists (
     select 1 from member_links l
     where l.user_id = auth.uid() and l.group_id = statements.group_id and l.phone = statements.phone
@@ -113,6 +115,11 @@ create table if not exists public.claim_failures (
 create index if not exists claim_failures_phone_at on public.claim_failures (phone, at);
 alter table public.claim_failures enable row level security;
 
+-- Read access only; every change goes through the functions above and below.
+revoke all on all tables in schema public from public, anonymous, authenticated;
+grant usage on schema public to authenticated;
+grant select on public.groups, public.group_admins, public.member_links, public.statements to authenticated;
+
 -- A member links her login using the phone number and join code from the treasurer.
 -- Returns the number of groups linked, 0 for a wrong code, -1 when the phone is locked
 -- after 10 wrong tries in 24 hours.
@@ -146,13 +153,13 @@ begin
 end $$;
 
 -- Only signed-in people may call these; each also checks who is calling.
-revoke all on function public.create_group(jsonb) from public, anon;
-revoke all on function public.save_group(uuid, jsonb, integer, jsonb, jsonb) from public, anon;
-revoke all on function public.claim_member(text, text) from public, anon;
-revoke all on function public.make_admin(uuid, text) from public, anon;
+revoke all on function public.create_group(jsonb) from public;
+revoke all on function public.save_group(uuid, jsonb, integer, jsonb, jsonb) from public;
+revoke all on function public.claim_member(text, text) from public;
+revoke all on function public.make_admin(uuid, text) from public;
 grant execute on function public.create_group(jsonb) to authenticated;
 grant execute on function public.save_group(uuid, jsonb, integer, jsonb, jsonb) to authenticated;
 grant execute on function public.claim_member(text, text) to authenticated;
 grant execute on function public.make_admin(uuid, text) to authenticated;
-revoke all on function public.is_admin(uuid) from public, anon;
+revoke all on function public.is_admin(uuid) from public;
 grant execute on function public.is_admin(uuid) to authenticated;

@@ -1,5 +1,5 @@
 /* Ladies Kikoba: contributions, loans, Jamii and month-end reports.
-   Data lives in this browser and, when Supabase is configured, in the group's private database. */
+   Data lives in this browser and, when the Neon database is configured, in the group's private database. */
 (function () {
   "use strict";
 
@@ -197,9 +197,9 @@
     return { bank, jamii, main: bank - jamii, eventIn, profitPaid, sharesIn, jamiiIn, repaid, interestIn, finesIn, disbursed, payouts, fromMain, bankInt, bankChg, expenses, principalOut, emergOut, owedOut, unpaidFines, contributions, interestAll };
   }
 
-  /* ================= Cloud (Supabase) ================= */
+  /* ================= Cloud (Neon) ================= */
   const CFG = window.KIKOBA_CONFIG || {};
-  const sb = !DEMO && CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
+  const sb = !DEMO && CFG.neonUrl && window.neon ? window.neon.createClient(CFG.neonUrl) : null;
   const CLOUD_KEY = DEMO ? "kikoba.cloud.demo" : "kikoba.cloud2";
   let C = (() => { try { return JSON.parse(localStorage.getItem(CLOUD_KEY)) || {}; } catch (e) { return {}; } })();
   const saveC = () => localStorage.setItem(CLOUD_KEY, JSON.stringify(C));
@@ -293,7 +293,7 @@
     if (m === "noAccess") return "This login is not linked to a kikoba yet";
     if (/bad_code/.test(m)) return "Phone number or join code is wrong";
     if (/locked/.test(m)) return "Too many wrong codes for this number. Try again tomorrow or ask the treasurer.";
-    if (/invalid login|credentials/i.test(m)) return fallback || "Phone number or password is wrong";
+    if (/invalid login|invalid email or password|invalid password|credentials/i.test(m)) return fallback || "Phone number or password is wrong";
     if (/fetch|network|failed to/i.test(m)) return "Could not connect. Check the internet and try again.";
     return m;
   }

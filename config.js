@@ -1,7 +1,6 @@
-// Supabase project: ladies-kikoba (Frankfurt).
-// The publishable key is safe to publish: what each person can read or change is
-// enforced by the rules in supabase/schema.sql, not by this key.
+// Neon project: ladies-kikoba (Frankfurt).
+// This address is safe to publish: what each person can read or change is
+// enforced by the rules in neon/schema.sql, not by knowing the address.
 window.KIKOBA_CONFIG = {
-  supabaseUrl: "https://acqysfaukapfeiljwueh.supabase.co",
-  supabaseAnonKey: "sb_publishable_HGaWwOQAXEZbfjSQd8dRYA_22lEdOnq"
+  neonUrl: "https://ep-divine-hat-bgz4byou.c-9.eu-central-1.aws.neon.tech/neondb"
 };
