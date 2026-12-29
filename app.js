@@ -347,7 +347,7 @@
     const views = {
       home: viewHome, members: viewMembers, member: () => viewMember(a), months: viewMonths, month: () => viewMonth(a), monthall: () => viewMonthForm(a),
       loans: viewLoans, loan: () => viewLoan(a), more: viewMore, jamii: viewJamii, fines: viewFines, bank: viewBank,
-      reports: viewReports, report: () => viewReport(a), settings: viewSettings,
+      reports: viewReports, report: () => (a === "ytd" ? viewYtd() : viewGeneral(a)), schedule: () => viewSchedule(a), settings: viewSettings,
       profit: () => viewProfit(a), events: viewEvents, event: () => viewEvent(a)
     };
     app.innerHTML = `<div class="page">${(views[r] || viewHome)()}</div>`;
@@ -361,7 +361,7 @@
   }
   function renderTabs(r) {
     const tabs = document.getElementById("tabs");
-    const map = { home: "home", members: "members", member: "members", months: "months", month: "months", loans: "loans", loan: "loans", reports: "reports", report: "reports" };
+    const map = { home: "home", members: "members", member: "members", months: "months", month: "months", loans: "loans", loan: "loans", reports: "reports", report: "reports", schedule: "reports" };
     const cur = map[r] || "more";
     const items = [["home", "home", "Home"], ["members", "users", "Members"], ["months", "cal", "Monthly"], ["loans", "coins", "Loans"], ["more", "grid", "More"]];
     tabs.innerHTML = `<a class="brand" href="#/home"><b>Ladies <em>Kikoba</em></b><small>${esc(S.settings.groupName)}</small></a>` +
@@ -503,7 +503,7 @@
       <div class="quick">
         <a href="#" data-act="pay"><span>${ic("plus")}</span>Record payment</a>
         <a href="#" data-act="newLoan"><span>${ic("coins")}</span>New loan</a>
-        <a href="#/report/${last ? last.month : "latest"}"><span>${ic("doc")}</span>Month report</a>
+        <a href="#/reports"><span>${ic("doc")}</span>Reports</a>
       </div>
       <div class="stats">
         <div class="stat"><div class="ic">${ic("users")}</div><small>Members</small><b>${active.length}</b></div>
@@ -1151,77 +1151,265 @@
   }
 
   /* ================= Reports ================= */
+  /* ================= Reports ================= */
+  // Month columns run from the first month of the imported history to the report month.
+  const H = () => S.history || null;
+  function histVal(kind, mid, ym) {
+    const h = H(); if (!h || !h[kind]) return null;
+    const [y0, m0] = h[kind].start.split("-").map(Number), [y, m] = ym.split("-").map(Number);
+    const i = (y - y0) * 12 + (m - m0); const arr = h[kind].values[mid];
+    return arr && i >= 0 && i < arr.length ? num(arr[i]) : null;
+  }
+  function reportMonths(upto) {
+    const h = H(), end = upto.slice(0, 7);
+    let ym = h && h.shares ? h.shares.start : nextMonth(S.settings.openingDate.slice(0, 7));
+    const out = []; while (ym <= end) { out.push(ym); ym = nextMonth(ym); } return out;
+  }
+  const inTracking = (ym) => ym > S.settings.openingDate.slice(0, 7);
+  function memberMonth(kind, mid, ym) {
+    if (!inTracking(ym)) return histVal(kind, mid, ym) || 0;
+    if (kind === "fines") return S.fines.filter((f) => f.memberId === mid && f.paid && (f.paidDate || f.date).slice(0, 7) === ym).reduce((a, f) => a + f.amount, 0);
+    const mt = S.months.find((m) => m.month === ym); const e = mt && mt.entries[mid];
+    return e ? num(e[kind]) : 0;
+  }
+  function groupMonth(kind, ym) {
+    if (!inTracking(ym)) { const h = H(); return h && h[kind] ? num(h[kind][ym]) : 0; }
+    const inM = (d) => d && d.slice(0, 7) === ym;
+    if (kind === "bankNet") return S.txns.filter((x) => inM(x.date) && x.type !== "expense").reduce((a, x) => a + (x.type === "bankInterest" ? x.amount : -x.amount), 0);
+    return -(S.txns.filter((x) => inM(x.date) && x.type === "expense").reduce((a, x) => a + x.amount, 0) + S.payouts.filter((p) => inM(p.date)).reduce((a, p) => a + p.amount, 0));
+  }
+  function resolveYm(ym) {
+    if (ym === "latest" || !ym) { const t = today().slice(0, 7); const l = [...S.months].map((m) => m.month).filter((m) => m <= t).sort().pop(); return l || "opening"; }
+    return ym;
+  }
   function viewReports() {
-    const list = [...S.months].sort((a, b) => b.month.localeCompare(a.month));
     const yr = ytdRange();
-    return topbar("Reports", "more") +
-      `<a class="card ytd-card" href="#/report/ytd"><div><div class="eyebrow">Year to date</div><b>${fdate(yr.from)} to ${fdate(yr.to)}</b></div>${ic("chev")}</a>
-      <div class="section-title"><h2>Month-end reports</h2></div>` +
-      (list.length ? `<div class="list">${list.map((mt) => `<a class="row" href="#/report/${mt.month}">${dblock(mt.month)}<div class="main"><div class="title">${monthLabel(mt.month)}</div><div class="meta">Report as at ${fdate(mt.date)}</div></div>${ic("chev").replace("<svg", '<svg class="chev"')}</a>`).join("")}</div>` : empty("Reports appear here once a month is recorded.", "doc")) +
-      `<a class="btn ghost block" href="#/report/opening">${ic("doc")}Opening balances report</a>`;
+    const months = [...new Set(S.months.map((m) => m.month))].filter((m) => m <= today().slice(0, 7)).sort().reverse();
+    const pick = (base) => [...months.map((ym) => `<a class="row" href="#/${base}/${ym}">${dblock(ym)}<div class="main"><div class="title">${monthLabel(ym)}</div><div class="meta">As at ${fdate(monthEnd(ym))}</div></div>${ic("chev").replace("<svg", '<svg class="chev"')}</a>`),
+      `<a class="row" href="#/${base}/opening"><div class="dblock"><b>Open</b><small>${S.settings.openingDate.slice(0, 4)}</small></div><div class="main"><div class="title">Opening balances</div><div class="meta">As at ${fdate(S.settings.openingDate)}</div></div>${ic("chev").replace("<svg", '<svg class="chev"')}</a>`].join("");
+    return topbar("Reports", "more") + `
+      <a class="card ytd-card" href="#/report/latest"><div><div class="eyebrow">General report</div><b>Contributions, Jamii, fines, loans and funds</b></div>${ic("chev")}</a>
+      <a class="card ytd-card blue-card" href="#/schedule/latest"><div><div class="eyebrow">Loan amortisation schedule</div><b>Every loan, month by month</b></div>${ic("chev")}</a>
+      <a class="card ytd-card plain-card" href="#/report/ytd"><div><div class="eyebrow">Year to date</div><b>${fdate(yr.from)} to ${fdate(yr.to)}</b></div>${ic("chev")}</a>
+      <div class="section-title"><h2>General report by month</h2></div><div class="list">${pick("report")}</div>
+      <div class="section-title"><h2>Amortisation schedule by month</h2></div><div class="list">${pick("schedule")}</div>`;
   }
-  function reportData(ym) {
-    const opening = ym === "opening";
-    const upto = opening ? S.settings.openingDate : monthEnd(ym);
-    const mt = opening ? null : S.months.find((m) => m.month === ym);
-    const g = groupTotals(upto);
-    const members = S.members.filter((m) => m.active !== false || memberTotals(m.id, upto).total).sort(byName).map((m, i) => ({ n: i + 1, m, t: memberTotals(m.id, upto), e: mt ? mt.entries[m.id] || {} : null }));
-    const loans = S.loans.filter((l) => !l.closed && l.date <= upto).map((l) => ({ l, L: ledger(l, upto), s: loanStatus(l, upto) })).filter((x) => (x.l.type === "emergency" ? x.L.owed : x.L.balance) >= 1).sort((a, b) => byName(member(a.l.memberId) || { name: "" }, member(b.l.memberId) || { name: "" }));
-    return { ym, opening, upto, mt, g, members, loans, title: opening ? "Opening balances" : monthLabel(ym) };
+
+  /* ---------- General report (like the Ladies Kikoba workbook) ---------- */
+  function generalData(ym) {
+    ym = resolveYm(ym);
+    const opening = ym === "opening", upto = opening ? S.settings.openingDate : monthEnd(ym);
+    const months = reportMonths(upto), g = groupTotals(upto), mt = opening ? null : S.months.find((m) => m.month === ym);
+    const members = S.members.filter((m) => m.active !== false || memberTotals(m.id, upto).total).sort(byName).map((m, i) => {
+      const t = memberTotals(m.id, upto);
+      const by = (kind) => months.map((x) => memberMonth(kind, m.id, x));
+      return { n: i + 1, m, t, shares: by("shares"), jamii: by("jamii"), fines: by("fines") };
+    });
+    const bankNet = months.map((x) => groupMonth("bankNet", x)), expenses = months.map((x) => groupMonth("expenses", x));
+    const loans = S.loans.filter((l) => !l.closed && l.date <= upto).map((l) => ({ l, L: ledger(l, upto), s: loanStatus(l, upto) })).filter((x) => (x.l.type === "emergency" ? x.L.owed : x.L.balance) >= 1);
+    const overdue = members.map((x) => {
+      const ls = loans.filter((y) => y.l.memberId === x.m.id);
+      const loan = ls.filter((y) => y.l.type !== "emergency").reduce((a, y) => a + loanShortfall(y.l, upto), 0);
+      const emerg = ls.filter((y) => y.l.type === "emergency" && addMonths(y.l.origDate || y.l.date, y.l.months) <= upto).reduce((a, y) => a + y.L.owed, 0);
+      return { m: x.m, loan, emerg, fines: x.t.unpaidFines, total: loan + emerg + x.t.unpaidFines };
+    }).filter((o) => o.total >= 1);
+    return { ym, opening, upto, months, g, mt, members, bankNet, expenses, loans, overdue, title: opening ? "Opening balances" : monthLabel(ym) };
   }
-  function viewReport(ym) {
-    if (ym === "ytd") return viewYtd();
-    if (ym === "latest") { const l = [...S.months].sort((a, b) => b.month.localeCompare(a.month))[0]; ym = l ? l.month : "opening"; }
-    const R = reportData(ym), g = R.g;
+  // On screen and in the PDF, months before the last 12 are folded into one "Earlier" column
+  function foldCols(months, n = 12) { const cut = Math.max(0, months.length - n); return { cut, show: months.slice(cut) }; }
+  const fold = (arr, cut) => (cut ? [arr.slice(0, cut).reduce((a, v) => a + v, 0)] : []).concat(arr.slice(cut));
+  const mHead = (months, cut) => (cut ? [`<th>Earlier</th>`] : []).concat(months.slice(cut).map((x) => `<th>${monthShort(x)} ${x.slice(2, 4)}</th>`)).join("");
+  function viewGeneral(ym) {
+    const R = generalData(ym), g = R.g, T = (x) => `<td class="n">${x ? fmt(x) : "-"}</td>`, Tb = (x) => `<td class="n b">${fmt(x)}</td>`;
+    const { cut } = foldCols(R.months);
+    const colSum = (rows, k) => R.months.map((_, i) => rows.reduce((a, r) => a + r[k][i], 0));
     const sum = (f) => R.members.reduce((a, x) => a + f(x), 0);
-    const T = (x) => `<td class="n">${fmt(x)}</td>`;
     const bankStmt = R.mt && R.mt.bank !== "" && R.mt.bank != null ? num(R.mt.bank) : null;
-    return `<div class="no-print">${topbar("Report", "reports")}
-      <div class="btn-row" style="margin-bottom:16px"><button class="btn" data-act="printReport">${ic("print")}Save as PDF</button><button class="btn ghost" data-act="excelReport" data-id="${R.ym}">${ic("sheet")}Excel</button></div></div>
+    const monthTable = (title, k, total) => `<h2>${title}</h2><div class="rp-scroll"><table class="wide"><thead><tr><th>#</th><th>Name</th>${mHead(R.months, cut)}<th>Total</th></tr></thead>
+      <tbody>${R.members.map((x) => `<tr><td>${x.n}</td><td class="nm">${esc(x.m.name)}</td>${fold(x[k], cut).map(T).join("")}${Tb(total(x))}</tr>`).join("")}</tbody>
+      <tfoot><tr><td></td><td>Total</td>${fold(colSum(R.members, k), cut).map(T).join("")}${Tb(sum(total))}</tr></tfoot></table></div>`;
+    const jIn = sum((x) => x.t.jamii), tripsToJamii = S.eventPays.filter((p) => p.date <= R.upto && (S.events.find((e) => e.id === p.eventId) || {}).fund === "jamii").reduce((a, p) => a + p.amount, 0);
+    const jamiiSpend = S.payouts.filter((p) => p.date <= R.upto).map((p) => [fdate(p.date), "Rambi rambi: " + p.label + " (" + mname(p.memberId) + ")", -p.fromJamii])
+      .concat(S.txns.filter((x) => x.type === "expense" && x.fund === "jamii" && x.date <= R.upto).map((x) => [fdate(x.date), x.desc || "Expense", -x.amount]));
+    const tb = tripBalances(R.upto);
+    const bankRows = R.months.map((x, i) => ({ x, net: R.bankNet[i], exp: R.expenses[i] })).filter((r) => r.net || r.exp);
+    return `<div class="no-print">${topbar("General report", "reports")}
+      <div class="btn-row" style="margin-bottom:16px"><button class="btn" data-act="printReport">${ic("print")}Save as PDF</button><button class="btn ghost" data-act="excelGeneral" data-id="${R.ym}">${ic("sheet")}Excel</button></div></div>
       <div class="report" id="report">
-        <div class="rp-head"><div><div class="rp-kicker">Month-end report</div><h1>${styledName(S.settings.groupName)}</h1></div><div class="rp-date"><b>${esc(R.title)}</b><span>As at ${fdate(R.upto)}</span></div></div>
+        <div class="rp-head"><div><div class="rp-kicker">General report</div><h1>${styledName(S.settings.groupName)}</h1></div><div class="rp-date"><b>${esc(R.title)}</b><span>As at ${fdate(R.upto)}</span></div></div>
         <div class="rp-tiles">
-          <div><small>Bank balance</small><b>${money(g.bank)}</b></div>
-          <div><small>Total contributions</small><b>${money(g.contributions)}</b></div>
-          <div><small>Loans out (principal)</small><b>${money(g.principalOut + g.emergOut)}</b></div>
-          <div><small>Jamii fund</small><b>${money(g.jamii)}</b></div>
+          <div><small>Bank balance</small><b>${money(g.bank)}</b></div><div><small>Total contributions</small><b>${money(g.contributions)}</b></div>
+          <div><small>Loans out (principal)</small><b>${money(g.principalOut + g.emergOut)}</b></div><div><small>Jamii fund</small><b>${money(g.jamii)}</b></div>
         </div>
-        <h2>Member summary</h2>
-        <div class="rp-scroll"><table><thead><tr><th>#</th><th>Name</th><th>Annual</th><th>Jamii</th><th>Fines paid</th><th>Shares</th><th>Total</th><th>Loan balance</th><th>Interest paid</th></tr></thead>
-        <tbody>${R.members.map((x) => `<tr><td>${x.n}</td><td class="nm">${esc(x.m.name)}</td>${T(x.t.annual)}${T(x.t.jamii)}${T(x.t.fines)}${T(x.t.shares)}<td class="n b">${fmt(x.t.total)}</td><td class="n pk">${x.t.principal >= 1 ? fmt(x.t.principal) : "-"}</td>${T(x.t.interest)}</tr>`).join("")}</tbody>
-        <tfoot><tr><td></td><td>Total</td>${T(sum((x) => x.t.annual))}${T(sum((x) => x.t.jamii))}${T(sum((x) => x.t.fines))}${T(sum((x) => x.t.shares))}${T(sum((x) => x.t.total))}${T(sum((x) => x.t.principal))}${T(sum((x) => x.t.interest))}</tr></tfoot></table></div>
-        ${R.mt ? `<h2>${esc(R.title)} activity</h2>
-        <div class="rp-scroll"><table><thead><tr><th>#</th><th>Name</th><th>Shares</th><th>Jamii</th><th>Loan repaid</th><th>Emergency repaid</th><th>Fine</th></tr></thead>
-        <tbody>${R.members.map((x) => `<tr><td>${x.n}</td><td class="nm">${esc(x.m.name)}</td>${T(num(x.e.shares))}${T(num(x.e.jamii))}${T(num(x.e.repay))}${T(num(x.e.erepay))}<td class="n ${num(x.e.fine) ? "pk" : ""}">${num(x.e.fine) ? fmt(x.e.fine) : "-"}</td></tr>`).join("")}</tbody>
-        <tfoot><tr><td></td><td>Total</td>${T(sum((x) => num(x.e.shares)))}${T(sum((x) => num(x.e.jamii)))}${T(sum((x) => num(x.e.repay)))}${T(sum((x) => num(x.e.erepay)))}${T(sum((x) => num(x.e.fine)))}</tr></tfoot></table></div>` : ""}
-        <h2>Outstanding loans</h2>
-        ${R.loans.length ? `<div class="rp-scroll"><table><thead><tr><th>#</th><th>Name</th><th>Type</th><th>Taken</th><th>Instalment</th><th>Principal & interest</th><th>Principal only</th><th>Status</th></tr></thead>
-        <tbody>${R.loans.map((x, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(mname(x.l.memberId))}</td><td>${x.l.type === "emergency" ? "Emergency" : "Loan"}</td><td>${fdate(x.l.origDate || x.l.date)}</td>${T(x.l.instalment)}${T(x.L.owed)}<td class="n b">${fmt(x.L.balance)}</td><td>${{ active: "On track", behind: "Behind", overdue: "Overdue" }[x.s] || ""}</td></tr>`).join("")}</tbody>
-        <tfoot><tr><td></td><td>Total</td><td></td><td></td><td></td>${T(R.loans.reduce((a, x) => a + x.L.owed, 0))}${T(R.loans.reduce((a, x) => a + x.L.balance, 0))}<td></td></tr></tfoot></table></div>` : `<p class="muted">No loans outstanding.</p>`}
-        ${(() => { const tb = tripBalances(R.upto); return tb.length ? `<h2>Trip balances still to pay</h2>
-        <div class="rp-scroll"><table><thead><tr><th>#</th><th>Name</th><th>Trip</th><th>Balance</th><th>Paid</th><th>Still to pay</th></tr></thead>
-        <tbody>${tb.map((t, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(mname(t.o.memberId))}</td><td>${esc(t.ev.name)}</td>${T(t.o.amount)}${T(t.paid)}<td class="n b pk">${fmt(t.left)}</td></tr>`).join("")}</tbody>
-        <tfoot><tr><td></td><td>Total</td><td></td>${T(tb.reduce((a, t) => a + t.o.amount, 0))}${T(tb.reduce((a, t) => a + t.paid, 0))}${T(tb.reduce((a, t) => a + t.left, 0))}</tr></tfoot></table></div>` : ""; })()}
-        <h2>Funds</h2>
+        <h2>Main summary</h2>
+        <div class="rp-scroll"><table class="wide"><thead><tr><th>#</th><th>Name</th><th>Annual</th><th>Social</th><th>Fines paid</th>${mHead(R.months, cut)}<th>Total</th><th>Loans balance (principal)</th><th>Paid interest</th></tr></thead>
+        <tbody>${R.members.map((x) => `<tr><td>${x.n}</td><td class="nm">${esc(x.m.name)}</td>${T(x.t.annual)}${T(x.t.jamii)}${T(x.t.fines)}${fold(x.shares, cut).map(T).join("")}${Tb(x.t.total)}<td class="n pk">${x.t.principal >= 1 ? fmt(x.t.principal) : "-"}</td>${T(x.t.interest)}</tr>`).join("")}
+          <tr class="sub"><td></td><td class="nm">Interest & bank charges</td><td></td><td></td><td></td>${fold(R.bankNet, cut).map(T).join("")}${Tb(R.bankNet.reduce((a, v) => a + v, 0))}<td></td><td></td></tr>
+          <tr class="sub"><td></td><td class="nm">Other expenses</td><td></td><td></td><td></td>${fold(R.expenses, cut).map(T).join("")}${Tb(R.expenses.reduce((a, v) => a + v, 0))}<td></td><td></td></tr></tbody>
+        <tfoot><tr><td></td><td>Ground total</td>${T(sum((x) => x.t.annual))}${T(sum((x) => x.t.jamii))}${T(sum((x) => x.t.fines))}${fold(colSum(R.members, "shares"), cut).map(T).join("")}${Tb(sum((x) => x.t.total) + R.bankNet.reduce((a, v) => a + v, 0) + R.expenses.reduce((a, v) => a + v, 0))}${T(sum((x) => x.t.principal))}${T(sum((x) => x.t.interest))}</tr></tfoot></table></div>
         <table class="rp-funds"><tbody>
-          <tr><td>Bank balance on ${fdate(S.settings.openingDate)}</td>${T(S.settings.openingBank)}</tr>
-          ${R.opening ? "" : `<tr><td>Contributions received (hisa, Jamii)</td>${T(g.sharesIn + g.jamiiIn)}</tr>
-          <tr><td>Loan repayments received</td>${T(g.repaid)}</tr>
-          <tr><td>Fines received</td>${T(g.finesIn)}</tr>
-          <tr><td>Bank interest less charges</td>${T(g.bankInt - g.bankChg)}</tr>
-          <tr><td>Loans paid out</td><td class="n pk">(${fmt(g.disbursed)})</td></tr>
-          <tr><td>Rambi rambi paid</td><td class="n pk">(${fmt(g.payouts)})</td></tr>
-          <tr><td>Expenses</td><td class="n pk">(${fmt(g.expenses)})</td></tr>
-          ${g.eventIn ? `<tr><td>Trip and event payments from members</td>${T(g.eventIn)}</tr>` : ""}
-          ${g.profitPaid ? `<tr><td>Profit share paid out</td><td class="n pk">(${fmt(g.profitPaid)})</td></tr>` : ""}`}
-          <tr class="b"><td>Bank balance (system)</td>${T(g.bank)}</tr>
-          ${bankStmt != null ? `<tr><td>Bank balance (statement)</td>${T(bankStmt)}</tr><tr class="${Math.abs(bankStmt - g.bank) >= 1 ? "pk" : ""}"><td>Difference</td>${T(bankStmt - g.bank)}</tr>` : ""}
+          <tr class="b"><td>Bank balance (system)</td>${Tb(g.bank)}</tr>
+          ${bankStmt != null ? `<tr><td>Bank balance (statement) as at ${fdate(R.upto)}</td>${Tb(bankStmt)}</tr><tr class="${Math.abs(bankStmt - g.bank) >= 1 ? "pk" : ""}"><td>Check</td>${Tb(bankStmt - g.bank)}</tr>` : ""}
           <tr><td>of which Jamii fund</td>${T(g.jamii)}</tr><tr><td>of which main fund</td>${T(g.main)}</tr>
-          <tr><td>Interest earned on loans (all time)</td>${T(g.interestAll)}</tr>
         </tbody></table>
+        ${monthTable("Monthly shares", "shares", (x) => x.t.shares)}
+        ${monthTable("Social (Jamii)", "jamii", (x) => x.t.jamii)}
+        <h2>Social summary</h2>
+        <table class="rp-funds"><tbody>
+          <tr><td>Jamii balance on ${fdate(S.settings.openingDate)}</td>${Tb(S.settings.openingJamii)}</tr>
+          <tr><td>Jamii contributions since then</td>${T(g.jamiiIn)}</tr>
+          ${tripsToJamii ? `<tr><td>Trip payments from members</td>${T(tripsToJamii)}</tr>` : ""}
+          ${jamiiSpend.map((r) => `<tr><td>${esc(r[0])} · ${esc(r[1])}</td><td class="n pk">(${fmt(-r[2])})</td></tr>`).join("")}
+          <tr class="b"><td>Current social balance</td>${Tb(g.jamii)}</tr>
+          <tr><td>Total social contributions to date</td>${T(jIn)}</tr>
+        </tbody></table>
+        <h2>Loans summary</h2>
+        <table><thead><tr><th>#</th><th>Name</th><th>Principal & interest</th><th>Principal only</th><th>Status</th></tr></thead>
+        <tbody>${R.loans.filter((x) => x.l.type !== "emergency").map((x, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(mname(x.l.memberId))}</td>${T(x.L.owed)}${Tb(x.L.balance)}<td>${{ active: "On track", behind: "Behind", overdue: "Overdue" }[x.s] || ""}</td></tr>`).join("")}
+          ${R.loans.some((x) => x.l.type === "emergency") ? `<tr class="sub"><td></td><td class="nm">Emergency loans</td><td></td><td></td><td></td></tr>` + R.loans.filter((x) => x.l.type === "emergency").map((x) => `<tr><td></td><td class="nm">${esc(mname(x.l.memberId))}</td>${T(x.L.owed)}${Tb(x.L.balance)}<td>${x.s === "overdue" ? "Overdue" : "Due " + fdate(addMonths(x.l.origDate || x.l.date, x.l.months))}</td></tr>`).join("") : ""}</tbody>
+        <tfoot><tr><td></td><td>Total loans</td>${T(R.loans.reduce((a, x) => a + x.L.owed, 0))}${T(R.loans.reduce((a, x) => a + x.L.balance, 0))}<td></td></tr></tfoot></table>
+        ${monthTable("Fines paid", "fines", (x) => x.t.fines)}
+        <h2>Overdue payments</h2>
+        ${R.overdue.length ? `<table><thead><tr><th>Name</th><th>Loan instalments</th><th>Emergency loan</th><th>Unpaid fines</th><th>Total</th></tr></thead>
+        <tbody>${R.overdue.map((o) => `<tr><td class="nm">${esc(o.m.name)}</td>${T(o.loan)}${T(o.emerg)}${T(o.fines)}<td class="n b pk">${fmt(o.total)}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td>Total</td>${T(R.overdue.reduce((a, o) => a + o.loan, 0))}${T(R.overdue.reduce((a, o) => a + o.emerg, 0))}${T(R.overdue.reduce((a, o) => a + o.fines, 0))}${T(R.overdue.reduce((a, o) => a + o.total, 0))}</tr></tfoot></table>` : `<p class="muted">Nothing overdue.</p>`}
+        ${tb.length ? `<h2>Trip balances still to pay</h2><table><thead><tr><th>Name</th><th>Trip</th><th>Balance</th><th>Paid</th><th>Still to pay</th></tr></thead>
+        <tbody>${tb.map((t) => `<tr><td class="nm">${esc(mname(t.o.memberId))}</td><td>${esc(t.ev.name)}</td>${T(t.o.amount)}${T(t.paid)}<td class="n b pk">${fmt(t.left)}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td>Total</td><td></td>${T(tb.reduce((a, t) => a + t.o.amount, 0))}${T(tb.reduce((a, t) => a + t.paid, 0))}${T(tb.reduce((a, t) => a + t.left, 0))}</tr></tfoot></table>` : ""}
+        <h2>Bank charges & interest, other expenses</h2>
+        ${bankRows.length ? `<table><thead><tr><th>Month</th><th>Interest less charges</th><th>Other expenses</th></tr></thead>
+        <tbody>${bankRows.map((r) => `<tr><td class="nm">${monthLabel(r.x)}</td>${T(r.net)}${T(r.exp)}</tr>`).join("")}</tbody>
+        <tfoot><tr><td>Total</td>${T(bankRows.reduce((a, r) => a + r.net, 0))}${T(bankRows.reduce((a, r) => a + r.exp, 0))}</tr></tfoot></table>` : `<p class="muted">None recorded.</p>`}
         <div class="rp-foot">Prepared ${fdate(today())} · ${esc(S.settings.groupName)}</div>
       </div>`;
   }
+  async function excelGeneral(ym) {
+    const XLSX = await loadXLSX(), R = generalData(ym), g = R.g, r0 = Math.round, wb = XLSX.utils.book_new();
+    const mlabels = R.months.map((x) => monthShort(x) + "-" + x.slice(2, 4));
+    const title = [[S.settings.groupName.toUpperCase() + " - GENERAL REPORT AS AT " + fdate(R.upto).toUpperCase()], []];
+    const add = (rows, name, widths) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws["!cols"] = widths; XLSX.utils.book_append_sheet(wb, ws, name); };
+    const sumCol = (k) => R.months.map((_, i) => r0(R.members.reduce((a, x) => a + x[k][i], 0)));
+    const tot = (f) => r0(R.members.reduce((a, x) => a + f(x), 0));
+    const bn = R.bankNet.map(r0), ex = R.expenses.map(r0), bnT = bn.reduce((a, v) => a + v, 0), exT = ex.reduce((a, v) => a + v, 0);
+    const main = title.concat([["S/N", "Name", "Annual Contribution", "Social", "Fines paid"].concat(mlabels, ["Total", "Loans balance (principal)", "Paid interest"])],
+      R.members.map((x) => [x.n, x.m.name.toUpperCase(), r0(x.t.annual), r0(x.t.jamii), r0(x.t.fines)].concat(x.shares.map(r0), [r0(x.t.total), r0(x.t.principal), r0(x.t.interest)])),
+      [["", "INTEREST & BANK CHARGES", "", "", ""].concat(bn, [bnT])], [["", "OTHER EXPENSES", "", "", ""].concat(ex, [exT])],
+      [["", "Ground Total", tot((x) => x.t.annual), tot((x) => x.t.jamii), tot((x) => x.t.fines)].concat(sumCol("shares"), [tot((x) => x.t.total) + bnT + exT, tot((x) => x.t.principal), tot((x) => x.t.interest)])],
+      [[], ["", "BANK BALANCE (SYSTEM)", r0(g.bank)]]);
+    if (R.mt && R.mt.bank !== "" && R.mt.bank != null) main.push(["", "BANK BALANCE (STATEMENT)", num(R.mt.bank)], ["", "CHECK", r0(num(R.mt.bank) - g.bank)]);
+    add(main, "MAIN SUMMARY", [{ wch: 5 }, { wch: 26 }].concat(Array(R.months.length + 6).fill({ wch: 13 })));
+    const monthSheet = (k, total, name) => add(title.concat([["S/N", "NAME"].concat(mlabels, ["TOTAL"])], R.members.map((x) => [x.n, x.m.name.toUpperCase()].concat(x[k].map(r0), [r0(total(x))])),
+      [["", "TOTAL"].concat(sumCol(k), [tot(total)])]), name, [{ wch: 5 }, { wch: 26 }].concat(Array(R.months.length + 1).fill({ wch: 11 })));
+    monthSheet("shares", (x) => x.t.shares, "MONTHLY SHARES");
+    monthSheet("jamii", (x) => x.t.jamii, "SOCIAL");
+    const soc = title.concat([["", "AMOUNT"], ["Jamii balance on " + fdate(S.settings.openingDate), r0(S.settings.openingJamii)], ["Jamii contributions since then", r0(g.jamiiIn)]],
+      S.payouts.filter((p) => p.date <= R.upto).map((p) => [fdate(p.date) + " Rambi rambi - " + mname(p.memberId).toUpperCase(), -r0(p.fromJamii)]),
+      S.txns.filter((x) => x.type === "expense" && x.fund === "jamii" && x.date <= R.upto).map((x) => [fdate(x.date) + " " + (x.desc || "Expense").toUpperCase(), -r0(x.amount)]),
+      [["CURRENT SOCIAL BALANCE", r0(g.jamii)], ["TOTAL SOCIAL CONTRIBUTIONS TO DATE", tot((x) => x.t.jamii)]]);
+    add(soc, "SOCIAL SUMMARY", [{ wch: 46 }, { wch: 16 }]);
+    const ln = title.concat([["S/N", "Name", "Principal & interest", "Principal only", "Status"]],
+      R.loans.filter((x) => x.l.type !== "emergency").map((x, i) => [i + 1, mname(x.l.memberId), r0(x.L.owed), r0(x.L.balance), x.s]),
+      [[], ["", "Emergency loans"]], R.loans.filter((x) => x.l.type === "emergency").map((x) => ["", mname(x.l.memberId), r0(x.L.owed), r0(x.L.balance), x.s]),
+      [[], ["", "Total loans", r0(R.loans.reduce((a, x) => a + x.L.owed, 0)), r0(R.loans.reduce((a, x) => a + x.L.balance, 0))]]);
+    add(ln, "LOANS SUMMARY", [{ wch: 5 }, { wch: 24 }, { wch: 20 }, { wch: 18 }, { wch: 10 }]);
+    monthSheet("fines", (x) => x.t.fines, "FINES");
+    add(title.concat([["Name", "Loan instalments", "Emergency loan", "Unpaid fines", "Total"]], R.overdue.map((o) => [o.m.name, r0(o.loan), r0(o.emerg), r0(o.fines), r0(o.total)])), "OVERDUE PAYMENTS", [{ wch: 24 }].concat(Array(4).fill({ wch: 16 })));
+    const tb = tripBalances(R.upto);
+    if (tb.length) add(title.concat([["Name", "Trip", "Balance", "Paid", "Still to pay"]], tb.map((t) => [mname(t.o.memberId), t.ev.name, r0(t.o.amount), r0(t.paid), r0(t.left)])), "TRIP BALANCES", [{ wch: 24 }, { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 14 }]);
+    add(title.concat([["Month", "Interest less charges", "Other expenses"]], R.months.map((x, i) => [monthLabel(x), bn[i], ex[i]]).filter((r) => r[1] || r[2])), "Bank charges & interest", [{ wch: 18 }, { wch: 20 }, { wch: 18 }]);
+    XLSX.writeFile(wb, `${S.settings.groupName.replace(/\W+/g, "-")}-general-report-${R.ym}.xlsx`);
+  }
+
+  /* ---------- Loan amortisation schedule (like the schedule workbook) ---------- */
+  function scheduleRows(l, upto) {
+    // The planned schedule from the original loan, with payments made beside each month
+    const orig = l.origAmount || l.amount, start = (l.origDate || l.date).slice(0, 7) + "-01", r = l.rate / 1200;
+    const p = l.type === "emergency" ? (orig * (1 + l.rate / 100)) / l.months : pmt(orig, l.rate, l.months);
+    const paidBy = {};
+    for (const h of l.history || []) { const k = h.d.slice(0, 7); const o = paidBy[k] || (paidBy[k] = { pi: 0, p: 0, i: 0 }); o.pi += h.pi; o.p += h.p; o.i += h.i; }
+    for (const x of ledger(l, upto).rows) { const k = x.r.date.slice(0, 7); const o = paidBy[k] || (paidBy[k] = { pi: 0, p: 0, i: 0 }); o.pi += x.r.amount; o.p += x.principal; o.i += x.interest; }
+    const rows = []; let bal = orig;
+    for (let k = 1; k <= l.months; k++) {
+      const d = monthEnd(addMonths(start, k - 1).slice(0, 7)); // period 1 is the loan month, as in the workbook
+      if (l.type === "emergency") { rows.push({ d, k, pmt: p, paid: paidBy[d.slice(0, 7)] }); continue; }
+      const i = bal * r, pr = Math.min(bal, p - i), close = bal - pr;
+      rows.push({ d, k, open: bal, pmt: p, pr, i, close, paid: paidBy[d.slice(0, 7)] }); bal = close;
+    }
+    // Payments outside the planned months (paid early or after the term) get their own rows
+    const planned = new Set(rows.map((x) => x.d.slice(0, 7)));
+    Object.keys(paidBy).filter((k) => !planned.has(k)).sort().forEach((k) => rows.push({ d: monthEnd(k), k: "", extra: true, paid: paidBy[k] }));
+    rows.sort((a, b) => a.d.localeCompare(b.d));
+    return { rows, pmt: p, orig };
+  }
+  function scheduleData(ym) {
+    ym = resolveYm(ym);
+    const upto = ym === "opening" ? S.settings.openingDate : monthEnd(ym);
+    const loans = S.loans.filter((l) => !l.closed && l.date <= upto).map((l) => ({ l, L: ledger(l, upto), S: scheduleRows(l, upto) })).filter((x) => (x.l.type === "emergency" ? x.L.owed : x.L.balance) >= 1)
+      .sort((a, b) => (a.l.type === "emergency") - (b.l.type === "emergency") || (a.l.origDate || a.l.date).localeCompare(b.l.origDate || b.l.date));
+    return { ym, upto, loans, title: ym === "opening" ? "Opening balances" : monthLabel(ym) };
+  }
+  function viewSchedule(ym) {
+    const R = scheduleData(ym), T = (x) => `<td class="n">${x ? fmt(x) : "-"}</td>`, Tb = (x) => `<td class="n b">${fmt(x)}</td>`;
+    const normal = R.loans.filter((x) => x.l.type !== "emergency"), emerg = R.loans.filter((x) => x.l.type === "emergency");
+    const block = (x) => {
+      const l = x.l, sc = x.S, nm = mname(l.memberId), paidT = sc.rows.reduce((a, r) => a + (r.paid ? r.paid.pi : 0), 0);
+      if (l.type === "emergency") return `<details class="sched" open><summary><b>${esc(nm)}</b> · Emergency · ${money(sc.orig)} · ${fdate(l.origDate || l.date)}<span class="pk">${money(x.L.owed)}</span></summary>
+        <div class="sched-head"><div><small>Date</small><b>${fdate(l.origDate || l.date)}</b></div><div><small>Period</small><b>${l.months} months</b></div><div><small>Amount</small><b>${money(sc.orig)}</b></div><div><small>Interest ${l.rate}%</small><b>${money(sc.orig * l.rate / 100)}</b></div><div><small>Total amount</small><b>${money(sc.orig * (1 + l.rate / 100))}</b></div></div>
+        <table><thead><tr><th>Month</th><th>Period</th><th>Instalment</th><th>Paid amount</th></tr></thead>
+        <tbody>${sc.rows.map((r) => `<tr><td>${monthShort(r.d.slice(0, 7))} ${r.d.slice(2, 4)}</td><td>${r.k}</td>${T(r.pmt)}${T(r.paid ? r.paid.pi : 0)}</tr>`).join("")}</tbody>
+        <tfoot><tr><td></td><td></td>${T(sc.orig * (1 + l.rate / 100))}${T(paidT)}</tr><tr><td>Outstanding balance</td><td></td><td></td>${Tb(x.L.owed)}</tr></tfoot></table></details>`;
+      return `<details class="sched" open><summary><b>${esc(nm)}</b> · ${money(sc.orig)} · ${fdate(l.origDate || l.date)}<span class="pk">${money(x.L.balance)}</span></summary>
+        <div class="sched-head"><div><small>Rate</small><b>${l.rate}%</b></div><div><small>Period</small><b>${l.months} months</b></div><div><small>Amount</small><b>${money(sc.orig)}</b></div><div><small>Loan date</small><b>${fdate(l.origDate || l.date)}</b></div><div><small>PMT</small><b>${money(sc.pmt)}</b></div></div>
+        <div class="rp-scroll"><table class="wide"><thead><tr><th>Month</th><th>Period</th><th>Opening balance</th><th>PMT</th><th>Principal</th><th>Interest</th><th>Closing balance</th><th class="pay">Paid (P + I)</th><th class="pay">Principal</th><th class="pay">Interest</th></tr></thead>
+        <tbody>${sc.rows.map((r) => r.extra ? `<tr class="sub"><td>${monthShort(r.d.slice(0, 7))} ${r.d.slice(2, 4)}</td><td colspan="6" class="muted">Payment outside the planned months</td>${T(r.paid.pi)}${T(r.paid.p)}${T(r.paid.i)}</tr>`
+          : `<tr class="${r.d <= R.upto ? "" : "future"}"><td>${monthShort(r.d.slice(0, 7))} ${r.d.slice(2, 4)}</td><td>${r.k}</td>${T(r.open)}${T(r.pmt)}${T(r.pr)}${T(r.i)}${T(r.close)}${T(r.paid ? r.paid.pi : 0)}${T(r.paid ? r.paid.p : 0)}${T(r.paid ? r.paid.i : 0)}</tr>`).join("")}</tbody>
+        <tfoot><tr><td></td><td></td><td></td>${T(sc.rows.reduce((a, r) => a + (r.pmt || 0), 0))}${T(sc.orig)}${T(sc.rows.reduce((a, r) => a + (r.i || 0), 0))}<td></td>${T(paidT)}${T(sc.rows.reduce((a, r) => a + (r.paid ? r.paid.p : 0), 0))}${T(sc.rows.reduce((a, r) => a + (r.paid ? r.paid.i : 0), 0))}</tr></tfoot></table></div>
+        <div class="sched-foot"><span>Principal balance <b>${money(x.L.balance)}</b></span><span>Still to pay with interest <b>${money(x.L.owed)}</b></span>${loanShortfall(l, R.upto) >= 1 ? `<span class="pk">Overdue <b>${money(loanShortfall(l, R.upto))}</b></span>` : ""}</div></details>`;
+    };
+    return `<div class="no-print">${topbar("Amortisation schedule", "reports")}
+      <div class="btn-row" style="margin-bottom:16px"><button class="btn" data-act="printReport">${ic("print")}Save as PDF</button><button class="btn ghost" data-act="excelSchedule" data-id="${R.ym}">${ic("sheet")}Excel</button></div></div>
+      <div class="report" id="report">
+        <div class="rp-head"><div><div class="rp-kicker">Loan amortisation schedule</div><h1>${styledName(S.settings.groupName)}</h1></div><div class="rp-date"><b>${esc(R.title)}</b><span>As at ${fdate(R.upto)}</span></div></div>
+        <h2>Summary of outstanding loans</h2>
+        <table><thead><tr><th>#</th><th>Name</th><th>Principal & interest</th><th>Principal only</th></tr></thead>
+        <tbody>${normal.map((x, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(mname(x.l.memberId))}</td>${T(x.L.owed)}${Tb(x.L.balance)}</tr>`).join("")}
+          <tr class="sub"><td></td><td>Subtotal</td>${T(normal.reduce((a, x) => a + x.L.owed, 0))}${Tb(normal.reduce((a, x) => a + x.L.balance, 0))}</tr>
+          ${emerg.length ? `<tr class="sub"><td></td><td class="nm">Emergency loans</td><td></td><td></td></tr>` + emerg.map((x) => `<tr><td></td><td class="nm">${esc(mname(x.l.memberId))}</td>${T(x.L.owed)}${Tb(x.L.balance)}</tr>`).join("") : ""}</tbody>
+        <tfoot><tr><td></td><td>Total loans</td>${T(R.loans.reduce((a, x) => a + x.L.owed, 0))}${T(R.loans.reduce((a, x) => a + x.L.balance, 0))}</tr></tfoot></table>
+        <h2>Schedules</h2>
+        ${R.loans.map(block).join("")}
+        <div class="rp-foot">Prepared ${fdate(today())} · ${esc(S.settings.groupName)}</div>
+      </div>`;
+  }
+  async function excelSchedule(ym) {
+    const XLSX = await loadXLSX(), R = scheduleData(ym), r0 = Math.round, wb = XLSX.utils.book_new(), used = {};
+    const add = (rows, name, widths) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws["!cols"] = widths; XLSX.utils.book_append_sheet(wb, ws, name); };
+    const normal = R.loans.filter((x) => x.l.type !== "emergency"), emerg = R.loans.filter((x) => x.l.type === "emergency");
+    add([["Summary of outstanding loans as at " + fdate(R.upto)], ["S/N", "Name", "Principal & interest", "", "Principal only"]].concat(
+      normal.map((x, i) => [i + 1, mname(x.l.memberId), r0(x.L.owed), "", r0(x.L.balance)]),
+      [["", "", r0(normal.reduce((a, x) => a + x.L.owed, 0)), "", r0(normal.reduce((a, x) => a + x.L.balance, 0))], ["", "Emergency loans"]],
+      emerg.map((x) => ["", mname(x.l.memberId), r0(x.L.owed), "", r0(x.L.balance)]),
+      [["", "", r0(emerg.reduce((a, x) => a + x.L.owed, 0)), "", r0(emerg.reduce((a, x) => a + x.L.balance, 0))], ["", "Total loans", r0(R.loans.reduce((a, x) => a + x.L.owed, 0)), "", r0(R.loans.reduce((a, x) => a + x.L.balance, 0))]]),
+      "SUMMARY", [{ wch: 5 }, { wch: 24 }, { wch: 20 }, { wch: 3 }, { wch: 18 }]);
+    for (const x of R.loans) {
+      const l = x.l, sc = x.S, nm = mname(l.memberId).toUpperCase();
+      let base = (l.type === "emergency" ? nm.slice(0, 18) + " EMERGENCY" : nm).slice(0, 28), name = base; let n = 2; while (used[name]) name = base + " " + n++; used[name] = 1;
+      if (l.type === "emergency") {
+        add([["Date", fdate(l.origDate || l.date), "", "Name", nm], ["Period", l.months], ["Amount", r0(sc.orig)], ["Interest " + l.rate + "%", r0(sc.orig * l.rate / 100)], ["Total amount", r0(sc.orig * (1 + l.rate / 100))], [], ["Months", "Period", "Monthly instalment", "Paid amount"]]
+          .concat(sc.rows.map((r) => [monthLabel(r.d.slice(0, 7)), r.k, r0(r.pmt), r.paid ? r0(r.paid.pi) : ""]), [["", "", r0(sc.orig * (1 + l.rate / 100)), r0(sc.rows.reduce((a, r) => a + (r.paid ? r.paid.pi : 0), 0))], ["Outstanding balance", "", r0(x.L.owed)]]),
+          name, [{ wch: 20 }, { wch: 8 }, { wch: 18 }, { wch: 14 }, { wch: 22 }]);
+        continue;
+      }
+      add([["Rate", l.rate / 100, "", "Name", nm, "", "Principal balance", r0(x.L.balance)], ["Period", l.months, "", "Loan date", fdate(l.origDate || l.date), "", "Still to pay with interest", r0(x.L.owed)], ["Amount", r0(sc.orig)], [], ["Months", "Period", "Opening Balance", "PMT", "Principal", "Interest", "Closing Balance", "", "Principal + Interest", "Principal", "Interest"]]
+        .concat(sc.rows.map((r) => r.extra ? [monthLabel(r.d.slice(0, 7)), "", "", "", "", "", "", "", r0(r.paid.pi), r0(r.paid.p), r0(r.paid.i)]
+          : [monthLabel(r.d.slice(0, 7)), r.k, r0(r.open), r0(r.pmt), r0(r.pr), r0(r.i), r0(r.close), "", r.paid ? r0(r.paid.pi) : "", r.paid ? r0(r.paid.p) : "", r.paid ? r0(r.paid.i) : ""]),
+          [["", "", "", r0(sc.rows.reduce((a, r) => a + (r.pmt || 0), 0)), r0(sc.orig), r0(sc.rows.reduce((a, r) => a + (r.i || 0), 0)), "", "", r0(sc.rows.reduce((a, r) => a + (r.paid ? r.paid.pi : 0), 0)), r0(sc.rows.reduce((a, r) => a + (r.paid ? r.paid.p : 0), 0)), r0(sc.rows.reduce((a, r) => a + (r.paid ? r.paid.i : 0), 0))]]),
+        name, [{ wch: 16 }, { wch: 7 }, { wch: 16 }, { wch: 13 }, { wch: 13 }, { wch: 12 }, { wch: 16 }, { wch: 3 }, { wch: 18 }, { wch: 13 }, { wch: 12 }]);
+      wb.Sheets[name].B1.z = "0%";
+    }
+    XLSX.writeFile(wb, `${S.settings.groupName.replace(/\W+/g, "-")}-amortisation-schedule-${R.ym}.xlsx`);
+  }
+
   /* Year to date: what came in and went out since the start of the group's year */
   function ytdRange() {
     const s = S.settings, fy = num(s.fyStart) || 1, t = today();
@@ -1304,31 +1492,6 @@
   function loadXLSX() {
     return new Promise((res, rej) => { if (window.XLSX) return res(window.XLSX); const s = document.createElement("script"); s.src = "vendor/xlsx.full.min.js"; s.onload = () => res(window.XLSX); s.onerror = rej; document.head.appendChild(s); });
   }
-  async function excelReport(ym) {
-    const XLSX = await loadXLSX(); const R = reportData(ym), g = R.g, wb = XLSX.utils.book_new();
-    const r0 = (x) => Math.round(x);
-    const head = [[S.settings.groupName.toUpperCase() + " - REPORT AS AT " + fdate(R.upto).toUpperCase()], []];
-    const m = head.concat([["S/N", "Name", "Annual contribution", "Jamii", "Fines paid", "Shares", "Total", "Loan balance (principal)", "Interest paid"]],
-      R.members.map((x) => [x.n, x.m.name, r0(x.t.annual), r0(x.t.jamii), r0(x.t.fines), r0(x.t.shares), r0(x.t.total), r0(x.t.principal), r0(x.t.interest)]));
-    const tot = (k) => r0(R.members.reduce((a, x) => a + x.t[k], 0));
-    m.push(["", "TOTAL", tot("annual"), tot("jamii"), tot("fines"), tot("shares"), tot("total"), tot("principal"), tot("interest")]);
-    const ws1 = XLSX.utils.aoa_to_sheet(m); ws1["!cols"] = [{ wch: 5 }, { wch: 24 }].concat(Array(7).fill({ wch: 16 })); XLSX.utils.book_append_sheet(wb, ws1, "Summary");
-    if (R.mt) {
-      const a = head.concat([["S/N", "Name", "Shares", "Jamii", "Loan repaid", "Emergency repaid", "Fine"]], R.members.map((x) => [x.n, x.m.name, num(x.e.shares), num(x.e.jamii), num(x.e.repay), num(x.e.erepay), num(x.e.fine)]));
-      const ws = XLSX.utils.aoa_to_sheet(a); ws["!cols"] = [{ wch: 5 }, { wch: 24 }].concat(Array(5).fill({ wch: 16 })); XLSX.utils.book_append_sheet(wb, ws, monthShort(ym) + " activity");
-    }
-    const lo = head.concat([["S/N", "Name", "Type", "Date taken", "Instalment", "Principal & interest", "Principal only", "Status"]],
-      R.loans.map((x, i) => [i + 1, mname(x.l.memberId), x.l.type === "emergency" ? "Emergency" : "Loan", x.l.origDate || x.l.date, r0(x.l.instalment), r0(x.L.owed), r0(x.L.balance), x.s]));
-    lo.push(["", "TOTAL", "", "", "", r0(R.loans.reduce((a, x) => a + x.L.owed, 0)), r0(R.loans.reduce((a, x) => a + x.L.balance, 0)), ""]);
-    const ws3 = XLSX.utils.aoa_to_sheet(lo); ws3["!cols"] = [{ wch: 5 }, { wch: 24 }, { wch: 11 }, { wch: 12 }].concat(Array(4).fill({ wch: 18 })); XLSX.utils.book_append_sheet(wb, ws3, "Loans");
-    const f = head.concat([["Item", "Amount"], ["Opening bank balance", r0(S.settings.openingBank)], ["Contributions received", r0(g.sharesIn + g.jamiiIn)], ["Loan repayments received", r0(g.repaid)], ["Fines received", r0(g.finesIn)], ["Bank interest less charges", r0(g.bankInt - g.bankChg)], ["Loans paid out", -r0(g.disbursed)], ["Rambi rambi paid", -r0(g.payouts)], ["Expenses", -r0(g.expenses)], ["Trip and event payments", r0(g.eventIn)], ["Profit share paid out", -r0(g.profitPaid)], ["Bank balance (system)", r0(g.bank)], ["Jamii fund", r0(g.jamii)], ["Main fund", r0(g.main)], ["Interest earned on loans", r0(g.interestAll)]]);
-    if (R.mt && R.mt.bank !== "" && R.mt.bank != null) f.push(["Bank balance (statement)", num(R.mt.bank)], ["Difference", r0(num(R.mt.bank) - g.bank)]);
-    const tb = tripBalances(R.upto);
-    if (tb.length) { const t = head.concat([["S/N", "Name", "Trip", "Balance", "Paid", "Still to pay"]], tb.map((x, i) => [i + 1, mname(x.o.memberId), x.ev.name, r0(x.o.amount), r0(x.paid), r0(x.left)])); const wsT = XLSX.utils.aoa_to_sheet(t); wsT["!cols"] = [{ wch: 5 }, { wch: 24 }, { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 14 }]; XLSX.utils.book_append_sheet(wb, wsT, "Trip balances"); }
-    const ws4 = XLSX.utils.aoa_to_sheet(f); ws4["!cols"] = [{ wch: 32 }, { wch: 18 }]; XLSX.utils.book_append_sheet(wb, ws4, "Funds");
-    XLSX.writeFile(wb, `${S.settings.groupName.replace(/\W+/g, "-")}-${ym}.xlsx`);
-  }
-
   /* ================= Trips & events ================= */
   function eventSums(ev) {
     const pays = S.eventPays.filter((p) => p.eventId === ev.id), costs = S.txns.filter((x) => x.type === "expense" && x.eventId === ev.id);
@@ -1644,8 +1807,9 @@
       excelYtd: () => excelYtd().catch(() => toast("Could not create the Excel file")),
       exitDemo: () => { sessionStorage.removeItem("kikoba.demo"); localStorage.removeItem("kikoba.demo"); location.href = location.pathname; },
       startDemo: () => { location.href = location.pathname + "#demo"; location.reload(); }, delTxn: () => { if (confirm("Delete this entry?")) { S.txns = S.txns.filter((x) => x.id !== id); save(); render(); } },
-      printReport: () => window.print(),
-      excelReport: () => excelReport(id).catch(() => toast("Could not create the Excel file")),
+      printReport: () => { document.querySelectorAll("details.sched").forEach((d) => (d.open = true)); window.print(); },
+      excelGeneral: () => excelGeneral(id).catch(() => toast("Could not create the Excel file")),
+      excelSchedule: () => excelSchedule(id).catch(() => toast("Could not create the Excel file")),
       waInvite: () => {
         const m = member(id), url = location.origin + location.pathname;
         const msg = `Karibu ${S.settings.groupName}! Open ${url} and choose "First time? Set my password". Phone: ${prettyPhone(m.phone)}. Join code: ${ensureCode(m)}`;
