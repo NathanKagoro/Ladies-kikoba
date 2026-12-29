@@ -139,7 +139,7 @@
     const L = ledger(l, upto);
     if ((l.type === "emergency" ? L.owed : L.balance) < 1) return "cleared";
     const ref = upto === "9999-12-31" ? today() : upto;
-    if (l.type === "emergency") return ref > addMonths(l.date, l.months) ? "overdue" : "active";
+    if (l.type === "emergency") return ref > addMonths(l.origDate || l.date, l.months) ? "overdue" : "active";
     // Only months that have been recorded count as due
     const lastRec = S.months.map((m) => m.date).filter((d) => d <= ref).sort().pop() || S.settings.openingDate;
     // Behind if paid less than the instalments that have fallen due since tracking started
@@ -888,7 +888,7 @@
         <div class="kv"><span>Interest</span><b>${l.type === "emergency" ? l.rate + "% flat" : l.rate + "% a year, reducing"}</b></div>
         <div class="kv"><span>Term</span><b>${l.months} months</b></div>
         ${!l.closed && l.type !== "emergency" ? `<div class="kv"><span>Still to pay with interest</span><b>${money(L.owed)}</b></div>` : ""}
-        ${l.type === "emergency" && !l.closed ? `<div class="kv"><span>Due by</span><b>${fdate(addMonths(l.date, l.months))}</b></div>` : ""}
+        ${l.type === "emergency" && !l.closed ? `<div class="kv"><span>Due by</span><b>${fdate(addMonths(l.origDate || l.date, l.months))}</b></div>` : ""}
         ${l.offset ? `<div class="kv"><span>Cleared her earlier loan</span><b>${money(l.offset)}</b></div><div class="kv"><span>Cash paid out</span><b>${money(l.amount - l.offset)}</b></div>` : ""}
         ${l.note ? `<div class="kv"><span>Note</span><b>${esc(l.note)}</b></div>` : ""}
       </div>
@@ -1327,7 +1327,7 @@
     return JSON.parse(new TextDecoder().decode(plain));
   }
   function recordsForm() {
-    openSheet("Load the group's records", `<p class="muted small nomargin" style="margin-bottom:14px">The 12 members with their balances and current loans from the September 2026 report. Enter the password you were given.</p>
+    openSheet("Load the group's records", `<p class="muted small nomargin" style="margin-bottom:14px">The 12 members with their balances, current and past loans, as at 30 November 2026. Enter the password you were given.</p>
       <div class="field"><label>Password</label><input type="text" name="pw" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="xxxx-xxxx-xxxx-xxxx"></div><div class="err" id="rerr"></div>
       ${S.members.length ? `<div class="note pink">This replaces the ${S.members.length} members already on this device.</div>` : ""}`,
     (f) => {
