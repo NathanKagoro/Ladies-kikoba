@@ -183,7 +183,7 @@
     let fromMain = 0;
     for (const p of S.payouts) if (p.date <= upto) { payouts += p.amount; jamii -= p.fromJamii; fromMain += p.fromMain; }
     for (const x of S.txns) {
-      if (x.date > upto) continue;
+      if (x.date > upto || x.opening) continue; // opening entries are already inside the opening balances
       if (x.type === "bankInterest") bankInt += x.amount; else if (x.type === "bankCharge") bankChg += x.amount; else { expenses += x.amount; if (x.fund === "jamii") jamii -= x.amount; }
     }
     let principalOut = 0, owedOut = 0, emergOut = 0;
@@ -194,7 +194,7 @@
     }
     jamii += jamiiIn;
     let eventIn = 0, profitPaid = 0;
-    for (const p of S.eventPays) if (p.date <= upto) { eventIn += p.amount; const ev = S.events.find((e) => e.id === p.eventId); if (ev && ev.fund === "jamii") jamii += p.amount; }
+    for (const p of S.eventPays) if (p.date <= upto && !p.opening) { eventIn += p.amount; const ev = S.events.find((e) => e.id === p.eventId); if (ev && ev.fund === "jamii") jamii += p.amount; }
     for (const pr of S.profits) if (pr.date <= upto) profitPaid += pr.lines.reduce((a, l) => a + l.paid, 0);
     bank += sharesIn + jamiiIn + annualIn + repaid + finesIn + bankInt - bankChg - expenses - disbursed - payouts + eventIn - profitPaid;
     const unpaidFines = S.fines.filter((f) => f.date <= upto && !(f.paid && (f.paidDate || f.date) <= upto)).reduce((a, f) => a + f.amount, 0);
@@ -1081,9 +1081,34 @@
   }
 
   /* Jamii */
+  // Every movement in the Jamii fund: the workbook's social summary up to the opening date, then what the app records
+  function jamiiStatement(upto = "9999-12-31") {
+    const s = S.settings, rows = [], hist = (S.history && S.history.social) || [];
+    if (hist.length) hist.forEach((x) => rows.push({ d: x.d, label: x.label, amount: x.amount, parts: x.parts, before: true }));
+    else rows.push({ d: s.openingDate, label: "Jamii balance", amount: s.openingJamii, before: true });
+    rows.sort((a, b) => (b.amount > 0) - (a.amount > 0) || a.d.localeCompare(b.d)); // money in first, then spending by date
+    const after = [];
+    for (const mt of [...S.months].sort((a, b) => a.month.localeCompare(b.month))) {
+      if (mt.date > upto) continue;
+      const parts = Object.entries(mt.entries).map(([id, e]) => ({ memberId: id, amount: num(e.jamii) })).filter((x) => x.amount);
+      const tot = parts.reduce((a, x) => a + x.amount, 0); if (tot) after.push({ d: mt.date, label: "Jamii contributions, " + monthLabel(mt.month), amount: tot, parts });
+    }
+    for (const p of S.payouts) if (p.date <= upto && p.fromJamii) after.push({ d: p.date, label: "Rambi rambi, " + first(mname(p.memberId)) + " (" + p.label + ")", amount: -p.fromJamii });
+    for (const x of S.txns) if (x.type === "expense" && x.fund === "jamii" && !x.opening && x.date <= upto) after.push({ d: x.date, label: x.desc || "Expense", amount: -x.amount });
+    for (const p of S.eventPays) { const ev = S.events.find((e) => e.id === p.eventId); if (ev && ev.fund === "jamii" && !p.opening && p.date <= upto) after.push({ d: p.date, label: ev.name + ", " + first(mname(p.memberId)), amount: p.amount }); }
+    after.sort((a, b) => a.d.localeCompare(b.d));
+    let bal = 0; return rows.concat(after).map((r) => ({ ...r, bal: (bal += r.amount) }));
+  }
+  function stmtList(rows) {
+    return `<div class="list stmt">${[...rows].reverse().map((r) => {
+      const body = `<div class="main"><div class="title wrap">${esc(r.label)}</div><div class="meta">${fdate(r.d)}${r.parts ? " · " + r.parts.length + (r.parts.length > 1 ? " members" : " member") : ""}</div></div>
+        <div class="end"><span class="${r.amount < 0 ? "bad-t" : "ok-t"}">${r.amount < 0 ? "−" : "+"}${money(Math.abs(r.amount))}</span><small>${money(r.bal)}</small></div>`;
+      return r.parts ? `<details class="row stmt-row"><summary>${body}</summary><div class="parts">${r.parts.map((x) => `<div><span>${esc(mname(x.memberId))}</span><b>${money(x.amount)}</b></div>`).join("")}</div></details>` : `<div class="row">${body}</div>`;
+    }).join("")}</div>`;
+  }
   function viewJamii() {
     const g = groupTotals(), s = S.settings; const list = [...S.payouts].sort((a, b) => b.date.localeCompare(a.date));
-    const spend = S.txns.filter((x) => x.type === "expense" && x.fund === "jamii").sort((a, b) => b.date.localeCompare(a.date));
+    const spend = S.txns.filter((x) => x.type === "expense" && x.fund === "jamii" && !x.opening).sort((a, b) => b.date.localeCompare(a.date));
     return topbar("Jamii", "more") + `
       <div class="hero"><div class="eyebrow">Jamii fund</div><div class="big">${bigMoney(g.jamii)}</div>
         <div class="split"><div><small>Collected since ${fdate(s.openingDate)}</small><b>${money(g.jamiiIn)}</b></div><div><small>Rambi rambi paid</small><b>${money(g.payouts)}</b></div></div></div>
@@ -1092,7 +1117,11 @@
         <p class="muted small">If the Jamii fund is short, the rest comes from the main fund.</p></div>
       <button class="btn block" data-act="addPayout" style="margin-bottom:16px">${ic("heart")}Record rambi rambi</button>
       ${list.length ? `<div class="list">${list.map((p) => `<div class="row"><div class="avatar">${esc(initials(mname(p.memberId)))}</div><div class="main"><div class="title">${esc(mname(p.memberId))}</div><div class="meta">${esc(p.label)} · ${fdate(p.date)}${p.fromMain ? " · " + money(p.fromMain) + " from main fund" : ""}</div></div><div class="end">${money(p.amount)}</div><button class="icon-btn sm" data-act="delPayout" data-id="${p.id}" aria-label="Delete">×</button></div>`).join("")}</div>` : empty("No rambi rambi paid since " + fdate(s.openingDate) + ".")}
-      ${spend.length ? `<div class="section-title"><h2>Other Jamii spending</h2></div><div class="list">${spend.map(txnRow).join("")}</div>` : ""}`;
+      ${spend.length ? `<div class="section-title"><h2>Other Jamii spending</h2></div><div class="list">${spend.map(txnRow).join("")}</div>` : ""}
+      ${(() => { const st = jamiiStatement(), inT = st.filter((r) => r.amount > 0).reduce((a, r) => a + r.amount, 0), outT = st.filter((r) => r.amount < 0).reduce((a, r) => a - r.amount, 0);
+        return `<div class="section-title"><h2>Money in and out</h2><span class="muted small">Newest first · balance after each</span></div>
+        <div class="stats two"><div class="stat"><div class="ic">${ic("plus")}</div><small>Money in</small><b>${money(inT)}</b></div><div class="stat p"><div class="ic">${ic("doc")}</div><small>Money out</small><b>${money(outT)}</b></div></div>
+        ${stmtList(st)}`; })()}`;
   }
   function payoutForm() {
     const s = S.settings;
@@ -1266,9 +1295,6 @@
     const monthTable = (title, k, total) => `<h2>${title}</h2><div class="rp-scroll"><table class="wide"><thead><tr><th>#</th><th>Name</th>${mHead(R.months, cut)}<th>Total</th></tr></thead>
       <tbody>${R.members.map((x) => `<tr><td>${x.n}</td><td class="nm">${esc(x.m.name)}</td>${fold(x[k], cut).map(T).join("")}${Tb(total(x))}</tr>`).join("")}</tbody>
       <tfoot><tr><td></td><td>Total</td>${fold(colSum(R.members, k), cut).map(T).join("")}${Tb(sum(total))}</tr></tfoot></table></div>`;
-    const jIn = sum((x) => x.t.jamii), tripsToJamii = S.eventPays.filter((p) => p.date <= R.upto && (S.events.find((e) => e.id === p.eventId) || {}).fund === "jamii").reduce((a, p) => a + p.amount, 0);
-    const jamiiSpend = S.payouts.filter((p) => p.date <= R.upto).map((p) => [fdate(p.date), "Rambi rambi: " + p.label + " (" + mname(p.memberId) + ")", -p.fromJamii])
-      .concat(S.txns.filter((x) => x.type === "expense" && x.fund === "jamii" && x.date <= R.upto).map((x) => [fdate(x.date), x.desc || "Expense", -x.amount]));
     const tb = tripBalances(R.upto);
     const bankRows = R.months.map((x, i) => ({ x, net: R.bankNet[i], exp: R.expenses[i] })).filter((r) => r.net || r.exp);
     return `<div class="no-print">${topbar("General report", "reports")}
@@ -1293,13 +1319,9 @@
         ${monthTable("Monthly shares", "shares", (x) => x.t.shares)}
         ${monthTable("Social (Jamii)", "jamii", (x) => x.t.jamii)}
         <h2>Social summary</h2>
-        <table class="rp-funds"><tbody>
-          <tr><td>Jamii balance on ${fdate(S.settings.openingDate)}</td>${Tb(S.settings.openingJamii)}</tr>
-          <tr><td>Jamii contributions since then</td>${T(g.jamiiIn)}</tr>
-          ${tripsToJamii ? `<tr><td>Trip payments from members</td>${T(tripsToJamii)}</tr>` : ""}
-          ${jamiiSpend.map((r) => `<tr><td>${esc(r[0])} · ${esc(r[1])}</td><td class="n pk">(${fmt(-r[2])})</td></tr>`).join("")}
-          <tr class="b"><td>Current social balance</td>${Tb(g.jamii)}</tr>
-          <tr><td>Total social contributions to date</td>${T(jIn)}</tr>
+        <table class="rp-funds"><thead><tr><th>Date</th><th>Item</th><th>Amount</th><th>Balance</th></tr></thead><tbody>
+          ${jamiiStatement(R.upto).map((r) => `<tr><td>${fdate(r.d)}</td><td class="wrap">${esc(r.label)}${r.parts ? `<div class="muted small">${r.parts.map((x) => esc(mname(x.memberId)) + " " + fmt(x.amount)).join(" · ")}</div>` : ""}</td><td class="n ${r.amount < 0 ? "pk" : ""}">${r.amount < 0 ? "(" + fmt(-r.amount) + ")" : fmt(r.amount)}</td>${T(r.bal)}</tr>`).join("")}
+          <tr class="b"><td></td><td>Current social balance</td><td></td>${Tb(g.jamii)}</tr>
         </tbody></table>
         <h2>Loans summary</h2>
         <table><thead><tr><th>#</th><th>Name</th><th>Principal & interest</th><th>Principal only</th><th>Status</th></tr></thead>
@@ -1340,11 +1362,9 @@
       [["", "TOTAL"].concat(sumCol(k), [tot(total)])]), name, [{ wch: 5 }, { wch: 26 }].concat(Array(R.months.length + 1).fill({ wch: 11 })));
     monthSheet("shares", (x) => x.t.shares, "MONTHLY SHARES");
     monthSheet("jamii", (x) => x.t.jamii, "SOCIAL");
-    const soc = title.concat([["", "AMOUNT"], ["Jamii balance on " + fdate(S.settings.openingDate), r0(S.settings.openingJamii)], ["Jamii contributions since then", r0(g.jamiiIn)]],
-      S.payouts.filter((p) => p.date <= R.upto).map((p) => [fdate(p.date) + " Rambi rambi - " + mname(p.memberId).toUpperCase(), -r0(p.fromJamii)]),
-      S.txns.filter((x) => x.type === "expense" && x.fund === "jamii" && x.date <= R.upto).map((x) => [fdate(x.date) + " " + (x.desc || "Expense").toUpperCase(), -r0(x.amount)]),
-      [["CURRENT SOCIAL BALANCE", r0(g.jamii)], ["TOTAL SOCIAL CONTRIBUTIONS TO DATE", tot((x) => x.t.jamii)]]);
-    add(soc, "SOCIAL SUMMARY", [{ wch: 46 }, { wch: 16 }]);
+    const soc = title.concat([["Date", "Item", "Amount", "Balance"]], jamiiStatement(R.upto).flatMap((r) => [[fdate(r.d), r.label.toUpperCase(), r0(r.amount), r0(r.bal)]].concat((r.parts || []).map((x) => ["", "   " + mname(x.memberId), r0(x.amount), ""]))),
+      [[], ["", "CURRENT SOCIAL BALANCE", "", r0(g.jamii)], ["", "TOTAL SOCIAL CONTRIBUTIONS TO DATE", tot((x) => x.t.jamii)]]);
+    add(soc, "SOCIAL SUMMARY", [{ wch: 14 }, { wch: 50 }, { wch: 16 }, { wch: 16 }]);
     const ln = title.concat([["S/N", "Name", "Principal & interest", "Principal only", "Status"]],
       R.loans.filter((x) => x.l.type !== "emergency").map((x, i) => [i + 1, mname(x.l.memberId), r0(x.L.owed), r0(x.L.balance), x.s]),
       [[], ["", "Emergency loans"]], R.loans.filter((x) => x.l.type === "emergency").map((x) => ["", mname(x.l.memberId), r0(x.L.owed), r0(x.L.balance), x.s]),
@@ -1569,6 +1589,7 @@
     return topbar("", "events", `<button class="icon-btn" data-act="editEvent" data-id="${id}" aria-label="Edit">${ic("edit")}</button>`) + `
       <div class="hero"><div class="hero-top"><div><div class="date">${fdate(ev.date)} · from ${ev.fund === "jamii" ? "Jamii" : "main fund"}</div><h1 class="gname">${styledName(ev.name)}</h1></div></div>
         <div class="hero-rule"></div>${heroMain}</div>
+      ${ev.note ? `<div class="note">${esc(ev.note)}</div>` : ""}
       <div class="btn-row" style="margin-bottom:6px"><button class="btn" data-act="addEventPay" data-id="${id}">${ic("plus")}${owed.length ? "Record a payment" : "Member payment"}</button><button class="btn ghost" data-act="addTxn" data-id="${id}">${ic("doc")}Add a cost</button></div>
       <div class="section-title"><h2>Balances to pay</h2><a href="#" data-act="addOwed" data-id="${id}">Add</a></div>
       ${owed.length ? `<div class="list">${owed.sort((a, b) => b.left - a.left).map((r) => `<div class="row"><div class="avatar">${esc(initials(mname(r.o.memberId)))}</div>

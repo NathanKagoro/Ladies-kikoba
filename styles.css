@@ -513,3 +513,13 @@ button.row.tap { width: 100%; text-align: left; font: inherit; color: inherit; b
 button.row.tap .end { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 button.row.tap .end .pill { font-size: 10.5px; padding: 3px 8px; }
 .title.wrap { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+details.stmt-row { display: block; padding: 0; }
+details.stmt-row summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; }
+details.stmt-row summary::-webkit-details-marker { display: none; }
+details.stmt-row summary .meta::after { content: " · tap to see who"; color: var(--pink-d); }
+details.stmt-row[open] summary .meta::after { content: ""; }
+.stmt .end { display: flex; flex-direction: column; align-items: flex-end; }
+.stmt .end small { color: var(--text-3); }
+.parts { padding: 0 14px 12px; display: grid; gap: 6px; }
+.parts div { display: flex; justify-content: space-between; font-size: 13px; background: var(--blue-l); border-radius: 8px; padding: 6px 10px; color: var(--blue-d); }
+.report td.wrap { white-space: normal; }
