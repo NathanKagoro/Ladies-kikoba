@@ -437,13 +437,16 @@
   function viewWelcome() {
     const choice = (h, i, title) => `<button data-go="${h}"><span class="avatar">${ic(i)}</span><span><b>${title}</b></span>${ic("chev")}</button>`;
     return `<div class="welcome">${logo}<h1>Ladies <em class="pk">Kikoba</em></h1><p>Contributions, loans and Jamii, all in one place.</p>
-      <div class="choice">
-        ${sb ? choice("auth/login", "key", "Sign in") : choice("setup", "book", "Set up the group")}
-        ${sb ? choice("auth/join", "heart", "First time? Set my password") : ""}
-      </div><button class="btn ghost block" data-act="startDemo">${ic("grid")}See a demo</button>
-      ${sb ? `<p class="center-link mt"><a href="#/auth/new">Starting a brand-new group?</a></p>` : ""}</div>`;
+      ${sb ? `<form id="af" class="card" novalidate>
+          <div class="field"><label>Phone number</label><input type="tel" name="phone" required placeholder="07xx xxx xxx" autocomplete="username"></div>
+          <div class="field"><label>Password</label><input type="password" name="pw" required minlength="6" autocomplete="current-password"></div>
+          <div class="err" id="aerr"></div><button class="btn block" type="submit">Sign in</button>
+          <p class="muted small center nomargin mt">Forgot your password? Ask the treasurer.</p></form>`
+        : `<div class="choice">${choice("setup", "book", "Set up the group")}</div>`}
+      <button class="btn ghost block" data-act="startDemo">${ic("grid")}See a demo</button>
+</div>`;
   }
-  function bindWelcome() {}
+  function bindWelcome() { if (document.getElementById("af")) bindAuth("login"); }
 
   const setupFields = (s) => `
     <div class="field"><label>Group name</label><input type="text" name="groupName" required value="${esc(s.groupName || "Ladies Kikoba")}"></div>
@@ -472,7 +475,7 @@
       btn = "Create group";
     } else {
       title = "Sign in"; body = phone + pw("pw", "Password", "current-password");
-      foot = `<a href="#/auth/join">First time? Use your join code</a>`; btn = "Sign in";
+      btn = "Sign in";
     }
     return `<div class="topbar"><a class="icon-btn" href="#/home" aria-label="Back">${ic("back")}</a><h1>${title}</h1></div>
       <form id="af" class="card" novalidate>${body}<div class="err" id="aerr"></div><button class="btn block" type="submit">${btn}</button></form>
@@ -610,9 +613,8 @@
   function loginCard(m) {
     if (!isAdmin()) return "";
     if (!normPhone(m.phone)) return `<div class="section-title"><h2>Login</h2></div><div class="note">Add her phone number so she can sign in.</div>`;
-    const had = !!m.code, code = ensureCode(m); if (!had) setTimeout(schedulePush, 0);
-    return `<div class="section-title"><h2>Login</h2></div><div class="card blue"><p class="muted nomargin">${esc(first(m.name))} signs in with ${esc(prettyPhone(m.phone))}. If she has no login yet, she uses this join code once to set her password.</p>
-      <div class="code">${code}</div><div class="btn-row"><button class="btn" data-act="waInvite" data-id="${m.id}">${ic("wa")}Send on WhatsApp</button>
+    return `<div class="section-title"><h2>Login</h2></div><div class="card blue"><p class="muted nomargin">${esc(first(m.name))} signs in with her phone number <b>${esc(prettyPhone(m.phone))}</b> and her password.</p>
+      <div class="btn-row mt"><button class="btn" data-act="waInvite" data-id="${m.id}">${ic("wa")}Send on WhatsApp</button>
       <button class="btn ghost" data-act="makeAdmin" data-id="${m.id}">${ic("key")}Make admin</button></div></div>`;
   }
   function memberForm(m) {
@@ -2003,7 +2005,7 @@
       excelSchedule: () => excelSchedule(id).catch(() => toast("Could not create the Excel file")),
       waInvite: () => {
         const m = member(id), url = location.origin + location.pathname;
-        const msg = `Karibu ${S.settings.groupName}! Open ${url} and choose "First time? Set my password". Phone: ${prettyPhone(m.phone)}. Join code: ${ensureCode(m)}`;
+        const msg = `Karibu ${S.settings.groupName}! Open ${url} and sign in with your phone number ${prettyPhone(m.phone)}. If you have not changed it yet, your password is kikoba123. Please change it after you sign in.`;
         window.open(`https://wa.me/${normPhone(m.phone)}?text=` + encodeURIComponent(msg), "_blank");
       },
       makeAdmin: async () => { const { data, error } = await sb.rpc("make_admin", { gid: C.groupId, p_phone: normPhone(member(id).phone) }); toast(error ? authError(error) : data > 0 ? "She can now manage the books" : "She must sign in once first"); },
