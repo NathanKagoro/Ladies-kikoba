@@ -714,28 +714,49 @@
     const none = !d.shares && !d.jamii && !(d.normal && d.normal.paid) && !(d.emerg && d.emerg.paid);
     return { d, state: all ? "paid" : none ? "none" : "part" };
   }
-  function finesFor(mid, mt) {
-    const s = S.settings, d = monthDue(mid, mt); let f = 0;
-    if (d.shares <= 0) f += s.missFine;
-    for (const x of [d.normal, d.emerg]) if (x && x.paid < x.amount - 1) f += (s.latePct / 100) * (x.amount - x.paid);
-    return Math.round(f);
-  }
-  function fineItems(mid, mt, total) {
-    const s = S.settings, d = monthDue(mid, mt), ml = monthLabel(mt.month), out = [];
-    if (d.shares <= 0) out.push({ label: "No hisa paid for " + ml, amount: s.missFine });
-    if (d.normal && d.normal.paid < d.normal.amount - 1) out.push({ label: `${s.latePct}% of loan instalment not paid (${fmt(d.normal.amount - d.normal.paid)})`, amount: Math.round((s.latePct / 100) * (d.normal.amount - d.normal.paid)) });
-    if (d.emerg && d.emerg.paid < d.emerg.amount - 1) out.push({ label: `${s.latePct}% of emergency loan not paid (${fmt(d.emerg.amount - d.emerg.paid)})`, amount: Math.round((s.latePct / 100) * (d.emerg.amount - d.emerg.paid)) });
-    const diff = Math.round(total - out.reduce((a, x) => a + x.amount, 0));
-    if (diff) out.push({ label: "Adjusted by the treasurer", amount: diff });
+  /* Penalties, as in the Overdue Payments sheet: anything still unpaid at a month end is charged
+     10% of what is unpaid for each month it has been late (10% the first month, 20% the second, 30% the third...).
+     Hisa: 20,000 the first month, 40,000 the second... Emergency loans: from the month after the deadline. */
+  function penaltyItems(mid, mt) {
+    const s = S.settings, M = mt.month, endM = mt.date, pct = s.latePct / 100, out = [];
+    const first = nextMonth(s.openingDate.slice(0, 7)), late = (k) => monthsBetween(k + "-01", M + "-01") + 1;
+    const m = member(mid); if (!m || m.active === false) return out;
+    for (let k = first; k <= M; k = nextMonth(k)) {
+      const e = (S.months.find((x) => x.month === k) || { entries: {} }).entries[mid];
+      if (!(e && num(e.shares) > 0)) { const n = late(k); out.push({ key: "hisa:" + k, label: `Hisa for ${monthLabel(k)} not paid (month ${n})`, amount: s.missFine * n }); }
+    }
+    for (const l of S.loans.filter((x) => x.memberId === mid && !x.closed && x.date <= monthEnd(prevMonth(M)))) {
+      if (l.type === "emergency") {
+        const dl = addMonths(l.origDate || l.date, l.months), bal = ledger(l, endM).balance, n = monthsBetween(dl.slice(0, 7) + "-01", M + "-01");
+        if (n >= 1 && bal >= 1) out.push({ key: "emerg:" + l.id, label: `Emergency loan ${fmt(bal)} overdue since ${fdate(dl)} (month ${n})`, amount: Math.round(pct * n * bal * 100) / 100 });
+        continue;
+      }
+      // Instalments due so far, oldest first; what is still unpaid sits in the newest ones
+      const dues = (l.arrearsItems || (num(l.arrears) ? [{ ym: l.date.slice(0, 7), amount: num(l.arrears) }] : [])).map((x) => ({ ...x }));
+      for (let k = l.opening ? first : nextMonth(l.date.slice(0, 7)); k <= M; k = nextMonth(k)) dues.push({ ym: k, amount: l.instalment });
+      let short = loanShortfall(l, endM);
+      for (let i = dues.length - 1; i >= 0 && short >= 1; i--) { const r = Math.min(dues[i].amount, short); short -= r; dues[i].left = r; }
+      for (const d of dues) if (d.left >= 1) { const n = late(d.ym); out.push({ key: "loan:" + l.id + ":" + d.ym, label: `${monthLabel(d.ym)} loan instalment, ${fmt(d.left)} unpaid (month ${n})`, amount: Math.round(pct * n * d.left * 100) / 100 }); }
+    }
     return out;
   }
+  const monthFine = (mid, mt) => S.fines.find((f) => f.monthId === mt.id && f.memberId === mid);
+  function withWaivers(items, prev) {
+    const w = new Map(((prev && prev.items) || []).filter((x) => x.waived && x.key).map((x) => [x.key, x]));
+    return items.map((x) => (w.has(x.key) ? { ...x, waived: true, waiveNote: w.get(x.key).waiveNote, waivedOn: w.get(x.key).waivedOn } : x));
+  }
+  const fineTotal = (items) => Math.round(items.filter((x) => !x.waived).reduce((a, x) => a + x.amount, 0) * 100) / 100;
+  function finesFor(mid, mt) { return fineTotal(withWaivers(penaltyItems(mid, mt), monthFine(mid, mt))); }
+  function fineItems(mid, mt) { return withWaivers(penaltyItems(mid, mt), monthFine(mid, mt)); }
   function syncMonthFines(mt) {
     const old = S.fines.filter((f) => f.monthId === mt.id);
     S.fines = S.fines.filter((f) => f.monthId !== mt.id);
     for (const id in mt.entries) {
-      const e = mt.entries[id]; if (num(e.fine) <= 0) continue;
-      const prev = old.find((f) => f.memberId === id);
-      S.fines.push({ id: prev ? prev.id : uid(), memberId: id, date: mt.date, amount: num(e.fine), reason: num(e.shares) <= 0 ? "Missed contribution" : "Late repayment", paid: prev ? prev.paid : false, paidDate: prev ? prev.paidDate : undefined, monthId: mt.id, note: prev ? prev.note : undefined, items: fineItems(id, mt, num(e.fine)) });
+      const e = mt.entries[id], prev = old.find((f) => f.memberId === id);
+      const items = withWaivers(penaltyItems(id, mt), prev), amount = items.length ? fineTotal(items) : num(e.fine);
+      e.fine = amount;
+      if (!items.length && amount <= 0) continue;
+      S.fines.push({ id: prev ? prev.id : uid(), memberId: id, date: mt.date, amount, reason: "Penalties for " + monthLabel(mt.month), paid: prev ? prev.paid : false, paidDate: prev ? prev.paidDate : undefined, monthId: mt.id, note: prev ? prev.note : undefined, items });
     }
   }
   function viewMonth(id) {
@@ -761,16 +782,16 @@
         <div class="main"><div class="title">${esc(r.m.name)}</div><div class="meta">${parts(r.d)}</div>${noteLine(payNotes(mt.entries[r.m.id]))}</div><div class="end">${pill(r.state)}</div></a>`).join("")}</div>
       <div class="card ${applied.length ? "" : "pink"}"><h3>Close the month</h3>
         ${applied.length ? `<p class="muted small nomargin">Fines applied: ${applied.length}, total ${money(applied.reduce((a, f) => a + f.amount, 0))}. Applying again updates them if payments came in late.</p>`
-          : `<p class="muted small nomargin">When the month is over, apply fines: ${short(S.settings.missFine)} for no hisa and ${S.settings.latePct}% of any instalment not paid.</p>`}
+          : `<p class="muted small nomargin">When the month is over, apply penalties on anything still unpaid: ${S.settings.latePct}% of it for each month it is late (${S.settings.latePct}%, then ${S.settings.latePct * 2}%, then ${S.settings.latePct * 3}%...) and ${short(S.settings.missFine)} a month for each month of hisa missed (${short(S.settings.missFine)}, ${short(S.settings.missFine * 2)}...). Tap a fine to waive any part of it.</p>`}
         ${pending.length ? `<div class="kv mt"><span>Would apply now</span><b>${pending.length} ${pending.length === 1 ? "fine" : "fines"} · ${money(pending.reduce((a, z) => a + z.f, 0))}</b></div>` : `<div class="kv mt"><span>Would apply now</span><b>None</b></div>`}
         <button class="btn block mt" data-act="applyFines" data-id="${mt.id}">${ic("check")}${applied.length ? "Update fines" : "Apply fines and close"}</button></div>`;
   }
   function applyFines(id) {
     const mt = S.months.find((m) => m.id === id);
     for (const m of S.members.filter((x) => x.active !== false)) {
-      const f = finesFor(m.id, mt);
-      if (!mt.entries[m.id]) { if (!f) continue; mt.entries[m.id] = { shares: 0, jamii: 0, repay: 0, erepay: 0, fine: 0 }; }
-      mt.entries[m.id].fine = f;
+      const items = penaltyItems(m.id, mt);
+      if (!mt.entries[m.id]) { if (!items.length) continue; mt.entries[m.id] = { shares: 0, jamii: 0, repay: 0, erepay: 0, fine: 0 }; }
+      mt.entries[m.id].fine = finesFor(m.id, mt);
     }
     mt.closed = true; syncMonthFines(mt); save(); toast("Fines applied"); render();
   }
@@ -1316,18 +1337,19 @@
   function fineRow(f) {
     return `<button class="row tap" data-act="fineInfo" data-id="${f.id}"><div class="avatar">${esc(initials(mname(f.memberId)))}</div>
       <div class="main"><div class="title">${esc(mname(f.memberId))}</div><div class="meta">${esc(f.reason)}${/\d{4}/.test(f.reason) ? "" : " · " + fdate(f.date)}${f.items && f.items.length ? ` · ${f.items.length} item${f.items.length > 1 ? "s" : ""}` : ""}</div>${noteLine(f.note)}</div>
-      <div class="end">${money(f.amount)}<span class="pill ${f.paid ? "ok" : "bad"}">${f.paid ? "Paid " + fdate(f.paidDate || f.date) : "Unpaid"}</span></div>${ic("chev").replace("<svg", '<svg class="chev"')}</button>`;
+      <div class="end">${money(f.amount)}<span class="pill ${f.paid || f.amount < 1 ? "ok" : "bad"}">${f.amount < 1 && f.items && f.items.some((x) => x.waived) ? "Waived" : f.paid ? "Paid " + fdate(f.paidDate || f.date) : "Unpaid"}</span></div>${ic("chev").replace("<svg", '<svg class="chev"')}</button>`;
   }
   function fineInfo(id) {
     const f = S.fines.find((x) => x.id === id); if (!f) return;
     const month = f.monthId ? S.months.find((m) => m.id === f.monthId) : null;
-    const items = f.items && f.items.length ? f.items : month ? fineItems(f.memberId, month, f.amount) : [];
+    if ((!f.items || !f.items.length) && month) f.items = fineItems(f.memberId, month);
+    const items = f.items || [], waivedN = items.filter((x) => x.waived).length;
     openSheet(mname(f.memberId), `
       <div class="kv"><span>Fine</span><b>${esc(f.reason)}</b></div>
       <div class="kv"><span>Date</span><b>${fdate(f.date)}</b></div>
       ${month ? `<div class="kv"><span>Month</span><b>${monthLabel(month.month)}</b></div>` : ""}
       <div class="kv"><span>Status</span><b class="${f.paid ? "" : "bad-t"}">${f.paid ? "Paid " + fdate(f.paidDate || f.date) : "Unpaid"}</b></div>
-      ${items.length ? `<div class="section-title"><h2>What it is for</h2></div><div class="list">${items.map((x) => `<div class="row"><div class="main"><div class="title wrap" style="font-size:14px">${esc(x.label)}</div></div><div class="end ${x.amount < 0 ? "" : "bad-t"}">${x.amount < 0 ? "−" : ""}${money(Math.abs(x.amount))}</div></div>`).join("")}
+      ${items.length ? `<div class="section-title"><h2>What it is for</h2>${waivedN ? `<span class="muted small">${waivedN} waived</span>` : ""}</div><div class="list">${items.map((x, k) => `<div class="row ${x.waived ? "waived" : ""}"><div class="main"><div class="title wrap" style="font-size:14px">${esc(x.label)}</div>${x.waived ? `<div class="meta">Waived${x.waiveNote ? ": " + esc(x.waiveNote) : ""}</div>` : ""}</div><div class="end ${x.amount < 0 || x.waived ? "" : "bad-t"}">${x.amount < 0 ? "−" : ""}${money(Math.abs(x.amount))}</div>${x.amount > 0 && !isRO() ? `<button type="button" class="btn ${x.waived ? "soft" : "ghost"} small" data-act="waiveItem" data-id="${f.id}" data-i="${k}">${x.waived ? "Undo" : "Waive"}</button>` : ""}</div>`).join("")}
         <div class="row"><div class="main"><div class="title">Total</div></div><div class="end"><b>${money(f.amount)}</b></div></div></div>` : ""}
       ${f.note ? `<div class="note">${esc(f.note)}</div>` : ""}
       <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note" value="${esc(f.note || "")}" placeholder="e.g. agreed to pay at the next meeting"></div>
@@ -2051,6 +2073,14 @@
       addPayout: () => payoutForm(), delPayout: () => { if (confirm("Delete this entry?")) { S.payouts = S.payouts.filter((p) => p.id !== id); save(); render(); } },
       addFine: () => fineForm(),
       fineInfo: () => fineInfo(id),
+      waiveItem: () => {
+        const f = S.fines.find((x) => x.id === id), it = f && f.items[Number(el.dataset.i)]; if (!it) return;
+        if (!it.waived) { const r = prompt("Reason for waiving (optional), e.g. bank delay", ""); if (r === null) return; it.waived = true; it.waiveNote = r.trim(); it.waivedOn = today(); }
+        else { delete it.waived; delete it.waiveNote; delete it.waivedOn; }
+        f.amount = fineTotal(f.items);
+        const mt = f.monthId && S.months.find((m) => m.id === f.monthId); if (mt && mt.entries[f.memberId]) mt.entries[f.memberId].fine = f.amount;
+        save(); render(); fineInfo(id); toast(it.waived ? "Waived" : "Charged again");
+      },
       monthMember: () => monthMemberSheet(id, el.dataset.ym),
       editPay: () => { closeSheet(); editPayForm(id, el.dataset.ym, Number(el.dataset.i)); },
       editRepay: () => editRepayForm(id),

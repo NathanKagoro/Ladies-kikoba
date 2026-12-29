@@ -538,3 +538,4 @@ body.ro [data-act]:not([data-act=printReport]):not([data-act^=excel]):not([data-
 body.ro a[href="#/settings"], body.ro a[href^="#/monthall"] { display: none !important; }
 .my-card { background: var(--blue-d) !important; }
 .my-card .eyebrow { color: var(--blue-l); }
+.row.waived .title { text-decoration: line-through; opacity: 0.6; } .row.waived .end { opacity: 0.6; }
