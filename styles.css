@@ -533,3 +533,8 @@ details.stmt-row[open] summary .meta::after { content: ""; }
 .toggle.on span::after { transform: translateX(14px); }
 .toggle { white-space: nowrap; min-width: 0; width: 122px; justify-content: flex-start; padding: 5px 10px 5px 5px; font-size: 12px; line-height: 1; }
 .toggle:not(.on) { color: var(--blue-d); }
+/* Members: view everything, change nothing */
+body.ro [data-act]:not([data-act=printReport]):not([data-act^=excel]):not([data-act=changePw]):not([data-act=logout]):not([data-act=fineInfo]):not([data-act=monthMember]):not([data-act=editPay]):not([data-act=editRepay]):not([data-act=editOwed]):not([data-act=claimNew]):not([data-act=claimCancel]):not([data-act=exitDemo]):not([data-act=startDemo]) { display: none !important; }
+body.ro a[href="#/settings"], body.ro a[href^="#/monthall"] { display: none !important; }
+.my-card { background: var(--blue-d) !important; }
+.my-card .eyebrow { color: var(--blue-l); }
