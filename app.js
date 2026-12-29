@@ -49,7 +49,7 @@
         minShare: 200000, maxShare: 2000000, jamiiFee: 50000, missFine: 20000, latePct: 10, annualFee: 3000000,
         loanRate: 10, loanMax: 70000000, coverRatio: 3, loanMonths: 24,
         emergMax: 2000000, emergRate: 2, emergMonths: 3,
-        payParent: 3000000, payInlaw: 2000000, payMember: 5000000, pin: ""
+        payParent: 3000000, payInlaw: 2000000, payMember: 5000000, fyStart: 1, pin: ""
       },
       members: [], months: [], loans: [], repayments: [], fines: [], payouts: [], txns: [], events: [], eventPays: [], eventOwed: [], profits: []
     };
@@ -551,12 +551,13 @@
       <div class="card"><div class="kv"><span>Annual contribution</span><b>${money(t.annual)}</b></div><div class="kv"><span>Shares (hisa)</span><b>${money(t.shares)}</b></div>
         <div class="kv"><span>Jamii</span><b>${money(t.jamii)}</b></div><div class="kv"><span>Fines paid</span><b>${money(t.fines)}</b></div>
         <div class="kv"><span>Interest paid</span><b>${money(t.interest)}</b></div>${t.unpaidFines ? `<div class="kv"><span>Unpaid fines</span><b class="bad-t">${money(t.unpaidFines)}</b></div>` : ""}</div>
+      ${noteCard(m.notes, "memberNote", id)}
       <div class="btn-row"><button class="btn" data-act="newLoan" data-id="${id}">${ic("coins")}New loan</button><button class="btn ghost" data-act="pastLoan" data-id="${id}">${ic("book")}Add past loan</button></div>
       <div class="section-title"><h2>Current loans</h2><a href="#" data-act="existingLoan" data-id="${id}">Add existing</a></div>
       ${loans.length ? `<div class="list">${loans.map(loanRow).join("")}</div>` : empty("No current loans.", "coins")}
       ${past.length ? `<div class="section-title"><h2>Past loans</h2></div><div class="list">${past.map(loanRow).join("")}</div>` : ""}
       <div class="section-title"><h2>Monthly contributions</h2></div>
-      ${months.length ? `<div class="list">${months.map((mt) => { const e = mt.entries[id]; return `<a class="row" href="#/month/${mt.id}">${dblock(mt.month)}<div class="main"><div class="title">${money(num(e.shares))}</div><div class="meta">Jamii ${money(num(e.jamii))}</div></div><div class="end">${num(e.repay) + num(e.erepay) ? money(num(e.repay) + num(e.erepay)) + "<small>repaid</small>" : ""}</div></a>`; }).join("")}</div>` : empty("Nothing recorded since " + fdate(S.settings.openingDate) + ".", "cal")}
+      ${months.length ? `<div class="list">${months.map((mt) => { const e = mt.entries[id]; return `<a class="row" href="#/month/${mt.id}">${dblock(mt.month)}<div class="main"><div class="title">${money(num(e.shares))}</div><div class="meta">Jamii ${money(num(e.jamii))}</div>${noteLine(payNotes(e))}</div><div class="end">${num(e.repay) + num(e.erepay) ? money(num(e.repay) + num(e.erepay)) + "<small>repaid</small>" : ""}</div></a>`; }).join("")}</div>` : empty("Nothing recorded since " + fdate(S.settings.openingDate) + ".", "cal")}
       ${fines.length ? `<div class="section-title"><h2>Fines</h2></div><div class="list">${fines.map(fineRow).join("")}</div>` : ""}
       ${loginCard(m)}`;
   }
@@ -575,6 +576,7 @@
       <div class="field"><label>Full name</label><input type="text" name="name" required value="${esc(m.name || "")}"></div>
       <div class="grid2"><div class="field"><label>Phone</label><input type="tel" name="phone" value="${esc(m.phone || "")}" placeholder="07xx xxx xxx"></div>
       <div class="field"><label>Role</label><select name="role">${["", "Chairperson", "Secretary", "Treasurer"].map((r) => `<option value="${r}" ${m.role === r ? "selected" : ""}>${r || "Member"}</option>`).join("")}</select></div></div>
+      <div class="field"><label>Notes <span class="muted">(only admins see these)</span></label><textarea name="notes">${esc(m.notes || "")}</textarea></div>
       <h3 class="mt">Balances as at ${fdate(S.settings.openingDate)}</h3>
       <div class="grid2"><div class="field"><label>Annual contribution</label><input type="number" name="annual" value="${o.annual ?? ""}"></div>
       <div class="field"><label>Shares (hisa) to date</label><input type="number" name="shares" value="${o.shares ?? ""}"></div></div>
@@ -583,7 +585,7 @@
       <div class="field"><label>Interest paid to date</label><input type="number" name="interest" value="${o.interest ?? ""}"></div>
       ${isNew ? "" : `<div class="field"><label>Status</label><select name="active"><option value="1" ${m.active !== false ? "selected" : ""}>Active</option><option value="0" ${m.active === false ? "selected" : ""}>Left the group</option></select></div>`}`,
     (f) => {
-      const data = { name: titleCase(String(f.get("name")).trim()), phone: String(f.get("phone")).trim(), role: f.get("role"), active: f.get("active") !== "0",
+      const data = { name: titleCase(String(f.get("name")).trim()), phone: String(f.get("phone")).trim(), role: f.get("role"), active: f.get("active") !== "0", notes: String(f.get("notes") || "").trim(),
         open: { annual: num(f.get("annual")), shares: num(f.get("shares")), jamii: num(f.get("jamii")), fines: num(f.get("fines")), interest: num(f.get("interest")) } };
       if (!data.name) return false;
       if (isNew) S.members.push(Object.assign({ id: uid() }, data)); else Object.assign(member(m.id), data);
@@ -593,6 +595,16 @@
       S.members = S.members.filter((x) => x.id !== m.id); save(); go("members");
     });
   }
+
+  // Notes: one short line under a row, and a sheet to edit a note
+  const noteLine = (t) => t ? `<div class="note-line">${esc(t)}</div>` : "";
+  const payNotes = (e) => (e && e.pays ? e.pays.map((p) => p.note).filter((n) => n && n !== "Paid in advance").join(" · ") : "");
+  function noteForm(title, current, onSave) {
+    openSheet(title, `<div class="field"><textarea name="note" placeholder="Write a note">${esc(current || "")}</textarea></div>`,
+      (f) => { onSave(String(f.get("note")).trim()); save(); toast("Saved"); render(); });
+  }
+  const noteCard = (text, act, id, label = "Notes") => `<div class="section-title"><h2>${label}</h2><a href="#" data-act="${act}" data-id="${id}">${text ? "Edit" : "Add"}</a></div>
+      ${text ? `<div class="card notes">${esc(text)}</div>` : `<p class="muted small" style="margin:0 2px 14px">No notes yet.</p>`}`;
 
   /* ================= Monthly contributions ================= */
   function dblock(ym) { return `<div class="dblock"><b>${monthShort(ym)}</b><small>${ym.slice(0, 4)}</small></div>`; }
@@ -630,7 +642,7 @@
         .find((x) => { const L = ledger(x, prevEnd); return (type === "emergency" ? L.owed : L.balance) >= 1; });
       if (!l) return null;
       const before = ledger(l, prevEnd);
-      const amount = type === "emergency" ? Math.min(before.owed, Math.max(l.instalment, l.instalment * Math.min(l.months, Math.max(1, monthsBetween(l.origDate || l.date, mt.date))) - before.paid)) : Math.min(l.instalment + loanShortfall(l, prevEnd), before.balance * (1 + l.rate / 1200));
+      const amount = type === "emergency" ? (addMonths(l.origDate || l.date, l.months) <= mt.date ? before.owed : 0) : Math.min(l.instalment + loanShortfall(l, prevEnd), before.balance * (1 + l.rate / 1200));
       const paid = own.filter((r) => r.loanId === l.id).reduce((a, r) => a + r.amount, 0);
       return { loan: l, amount, paid };
     };
@@ -670,7 +682,7 @@
     const pending = ms.map((r) => ({ r, f: finesFor(r.m.id, mt) })).filter((z) => z.f > 0);
     const applied = S.fines.filter((f) => f.monthId === mt.id);
     const pill = (st) => `<span class="pill ${st === "paid" ? "ok" : st === "part" ? "pink" : "bad"}">${{ paid: "Paid", part: "Part paid", none: "Not yet" }[st]}</span>`;
-    const parts = (d) => [d.shares ? `Hisa ${short(d.shares)}` : "", d.jamii ? `Jamii ${short(d.jamii)}` : "", d.normal ? `Loan ${short(d.normal.paid)} of ${short(d.normal.amount)}` : "", d.emerg ? `Emergency ${short(d.emerg.paid)} of ${short(d.emerg.amount)}` : ""].filter(Boolean).join(" · ") || "Nothing yet";
+    const parts = (d) => [d.shares ? `Hisa ${short(d.shares)}` : "", d.jamii ? `Jamii ${short(d.jamii)}` : "", d.normal ? `Loan ${short(d.normal.paid)} of ${short(d.normal.amount)}` : "", d.emerg ? (d.emerg.amount ? `Emergency ${short(d.emerg.paid)} of ${short(d.emerg.amount)}` : (d.emerg.paid ? `Emergency paid ${short(d.emerg.paid)}` : "")) : ""].filter(Boolean).join(" · ") || "Nothing yet";
     return topbar(monthLabel(mt.month), "months", `<a class="icon-btn" href="#/monthall/${mt.id}" aria-label="Edit all">${ic("edit")}</a>`) + `
       <div class="hero">
         <div class="head"><div class="eyebrow">Received in ${monthLabel(mt.month)}</div><span class="sync"><i></i>${paidN} of ${ms.length} fully paid</span></div>
@@ -680,7 +692,7 @@
       <div class="btn-row" style="margin-bottom:6px"><button class="btn" data-act="pay" data-ym="${mt.month}">${ic("plus")}Record a payment</button><a class="btn ghost" href="#/report/${mt.month}">${ic("doc")}Report</a></div>
       <div class="section-title"><h2>Members</h2></div>
       <div class="list">${ms.map((r) => `<a class="row" href="#" data-act="pay" data-id="${r.m.id}" data-ym="${mt.month}"><div class="avatar">${esc(initials(r.m.name))}</div>
-        <div class="main"><div class="title">${esc(r.m.name)}</div><div class="meta">${parts(r.d)}</div></div><div class="end">${pill(r.state)}</div></a>`).join("")}</div>
+        <div class="main"><div class="title">${esc(r.m.name)}</div><div class="meta">${parts(r.d)}</div>${noteLine(payNotes(mt.entries[r.m.id]))}</div><div class="end">${pill(r.state)}</div></a>`).join("")}</div>
       <div class="card ${applied.length ? "" : "pink"}"><h3>Close the month</h3>
         ${applied.length ? `<p class="muted small nomargin">Fines applied: ${applied.length}, total ${money(applied.reduce((a, f) => a + f.amount, 0))}. Applying again updates them if payments came in late.</p>`
           : `<p class="muted small nomargin">When the month is over, apply fines: ${short(S.settings.missFine)} for no hisa and ${S.settings.latePct}% of any instalment not paid.</p>`}
@@ -709,7 +721,8 @@
       <label class="chip" id="pj"><input type="checkbox" name="jamii"> <span id="pjt"></span></label>
       <div class="field" id="pln"><label id="plnl">Loan repayment</label><input type="number" inputmode="numeric" name="repay" id="prp" value="0"></div>
       <div class="field" id="pen"><label id="penl">Emergency loan repayment</label><input type="number" inputmode="numeric" name="erepay" id="per" value="0"></div>
-      <label class="chip" id="pf"><input type="checkbox" name="clearFines"> <span id="pft"></span></label>`,
+      <label class="chip" id="pf"><input type="checkbox" name="clearFines"> <span id="pft"></span></label>
+      <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note" placeholder="e.g. paid by M-Pesa, part of November"></div>`,
     (f) => {
       const id = f.get("memberId"), month = f.get("month") || ym;
       const sh = num(f.get("shares")), jm = f.get("jamii") ? S.settings.jamiiFee : 0, rp = num(f.get("repay")), er = num(f.get("erepay"));
@@ -721,7 +734,7 @@
       e.shares += sh; e.jamii += jm;
       if (rp && d.normal) { e.repay += rp; S.repayments.push({ id: uid(), loanId: d.normal.loan.id, date: mt.date, amount: rp, monthId: mt.id }); }
       if (er && d.emerg) { e.erepay += er; S.repayments.push({ id: uid(), loanId: d.emerg.loan.id, date: mt.date, amount: er, monthId: mt.id }); }
-      (e.pays || (e.pays = [])).push({ date: f.get("date") || today(), shares: sh, jamii: jm, repay: rp, erepay: er });
+      (e.pays || (e.pays = [])).push({ date: f.get("date") || today(), note: String(f.get("note") || "").trim(), shares: sh, jamii: jm, repay: rp, erepay: er });
       if (f.get("clearFines")) S.fines.forEach((fi) => { if (fi.memberId === id && !fi.paid) { fi.paid = true; fi.paidDate = f.get("date") || today(); fi.paidMonth = mt.id; } });
       if (mt.closed) { e.fine = finesFor(id, mt); syncMonthFines(mt); }
       save(); toast("Payment saved"); go("month/" + mt.id); render();
@@ -738,7 +751,7 @@
       $("pj").hidden = d.jamii > 0; $("pj").querySelector("input").checked = !d.jamii; $("pjt").textContent = "Jamii " + money(S.settings.jamiiFee);
       $("pln").hidden = !d.normal; $("pen").hidden = !d.emerg;
       if (d.normal) { const left = Math.max(0, Math.round(d.normal.amount - d.normal.paid)); $("plnl").textContent = "Loan repayment (instalment " + money(d.normal.amount) + (d.normal.paid ? ", " + money(d.normal.paid) + " paid" : "") + ")"; $("prp").value = left; }
-      if (d.emerg) { const left = Math.max(0, Math.round(d.emerg.amount - d.emerg.paid)); $("penl").textContent = "Emergency repayment (instalment " + money(d.emerg.amount) + ")"; $("per").value = left; }
+      if (d.emerg) { const L = ledger(d.emerg.loan), by = addMonths(d.emerg.loan.origDate || d.emerg.loan.date, d.emerg.loan.months); $("penl").textContent = "Emergency loan (owes " + money(L.owed) + ", due by " + fdate(by) + ")"; $("per").value = d.emerg.amount ? Math.max(0, Math.round(d.emerg.amount - d.emerg.paid)) : 0; }
       const unpaid = S.fines.filter((fi) => fi.memberId === id && !fi.paid).reduce((a, fi) => a + fi.amount, 0);
       $("pf").hidden = !unpaid; $("pft").textContent = "Also pays her fines (" + money(unpaid) + ")";
     };
@@ -796,7 +809,7 @@
         <div class="chips">${[200000, 400000, 1000000, 2000000].map((v) => `<button type="button" data-q="${v}">${short(v)}</button>`).join("")}<button type="button" data-q="0">None</button></div>
         <div class="mline"><span>Jamii ${short(S.settings.jamiiFee)}</span><label class="toggle"><input type="checkbox" data-jamii ${num(e.jamii) ? "checked" : ""}><span></span></label></div>
         ${L.normal ? `<div class="mline"><span>Loan repayment<small>Instalment ${money(L.normal.due)}</small></span><input type="number" inputmode="numeric" data-f="repay" value="${num(e.repay)}"></div>` : ""}
-        ${L.emerg ? `<div class="mline"><span>Emergency loan<small>Instalment ${money(L.emerg.due)}</small></span><input type="number" inputmode="numeric" data-f="erepay" value="${num(e.erepay)}"></div>` : ""}
+        ${L.emerg ? `<div class="mline"><span>Emergency loan<small>${L.emerg.due ? "Due now " + money(L.emerg.due) : "Owes " + money(L.emerg.bal) + ", pay any time"}</small></span><input type="number" inputmode="numeric" data-f="erepay" value="${num(e.erepay)}"></div>` : ""}
         <div class="mline"><span>Fine<small data-why></small></span><input type="number" inputmode="numeric" data-f="fine" value="${num(e.fine)}"></div>
         ${unpaid || cleared ? `<div class="mline"><span>Pay earlier fines<small>${money(unpaid)} owed</small></span><label class="toggle"><input type="checkbox" data-clear ${cleared ? "checked" : ""}><span></span></label></div>` : ""}
       </div>`;
@@ -883,7 +896,7 @@
     const pct = l.closed ? 100 : l.type === "emergency" ? Math.min(100, (L.paid / (l.amount * (1 + l.rate / 100))) * 100) : Math.min(100, ((orig - L.balance) / orig) * 100);
     return `<a class="row" href="#/loan/${l.id}"><div class="avatar">${esc(initials(mname(l.memberId)))}</div>
       <div class="main"><div class="title">${esc(mname(l.memberId))}${l.type === "emergency" ? ` <span class="pill pink">Emergency</span>` : ""}</div>
-      <div class="meta">${money(orig)} · ${fdate(l.origDate || l.date)}</div><div class="progress"><i style="width:${pct.toFixed(0)}%"></i></div></div>
+      <div class="meta">${money(orig)} · ${fdate(l.origDate || l.date)}</div>${noteLine(l.note)}<div class="progress"><i style="width:${pct.toFixed(0)}%"></i></div></div>
       <div class="end">${statusPill(s)}<small>${l.closed ? fdate(l.closedDate) : money(l.type === "emergency" ? L.owed : L.balance)}</small></div></a>`;
   }
   function viewLoans() {
@@ -909,7 +922,7 @@
         <div class="hero-rule"></div>
         <div class="eyebrow">${l.type === "emergency" ? "Still to repay" : "Principal balance"}</div>
         <div class="big">${bigMoney(headline)}</div>
-        <div class="split"><div><small>Instalment</small><b>${money(l.instalment || 0)}</b></div><div><small>Interest paid</small><b>${money(l.closed ? num(l.interestPaid) : L.interest)}</b></div></div>
+        <div class="split"><div><small>${l.type === "emergency" ? "Due by" : "Instalment"}</small><b>${l.type === "emergency" ? fdate(addMonths(l.origDate || l.date, l.months)) : money(l.instalment || 0)}</b></div><div><small>Interest paid</small><b>${money(l.closed ? num(l.interestPaid) : L.interest)}</b></div></div>
       </div>
       <div class="card">
         <div class="kv"><span>Amount</span><b>${money(l.origAmount || l.amount)}</b></div>
@@ -920,11 +933,12 @@
         ${!l.closed && l.type !== "emergency" && (() => { const ref = [monthEnd(prevMonth(today().slice(0, 7))), S.settings.openingDate].sort().pop(); const od = loanShortfall(l, ref); return od >= 1 ? `<div class="kv"><span>Overdue by ${fdate(ref)}</span><b class="bad-t">${money(od)}</b></div>` : ""; })()}
         ${l.type === "emergency" && !l.closed ? `<div class="kv"><span>Due by</span><b>${fdate(addMonths(l.origDate || l.date, l.months))}</b></div>` : ""}
         ${l.offset ? `<div class="kv"><span>Cleared her earlier loan</span><b>${money(l.offset)}</b></div><div class="kv"><span>Cash paid out</span><b>${money(l.amount - l.offset)}</b></div>` : ""}
-        ${l.note ? `<div class="kv"><span>Note</span><b>${esc(l.note)}</b></div>` : ""}
+
       </div>
+      ${noteCard(l.note, "loanNote", id, "Notes")}
       ${!l.closed && s !== "cleared" ? `<button class="btn block" data-act="repay" data-id="${id}">${ic("plus")}Record a repayment</button>` : ""}
       ${l.closed ? "" : `<div class="section-title"><h2>Repayments</h2></div>
-      ${reps.length ? `<div class="list">${reps.map((x) => `<div class="row"><div class="main"><div class="title">${money(x.r.amount)}</div><div class="meta">${fdate(x.r.date)} · interest ${money(x.interest)} · principal ${money(x.principal)}</div></div><div class="end">${money(x.balance)}<small>left</small></div>${x.r.monthId ? "" : `<button class="icon-btn sm" data-act="delRepay" data-id="${x.r.id}" aria-label="Delete">×</button>`}</div>`).join("")}</div>` : empty("No repayments yet.", "coins")}`}
+      ${reps.length ? `<div class="list">${reps.map((x) => `<div class="row"><div class="main"><div class="title">${money(x.r.amount)}</div><div class="meta">${fdate(x.r.date)} · interest ${money(x.interest)} · principal ${money(x.principal)}</div>${noteLine(x.r.note || (x.r.monthId ? payNotes((S.months.find((m) => m.id === x.r.monthId) || { entries: {} }).entries[l.memberId]) : ""))}</div><div class="end">${money(x.balance)}<small>left</small></div>${x.r.monthId ? "" : `<button class="icon-btn sm" data-act="delRepay" data-id="${x.r.id}" aria-label="Delete">×</button>`}</div>`).join("")}</div>` : empty("No repayments yet.", "coins")}`}
       <button class="btn danger block mt" data-act="delLoan" data-id="${id}">Delete loan</button>`;
   }
   const memberOptions = (sel) => S.members.filter((m) => m.active !== false).sort(byName).map((m) => `<option value="${m.id}" ${m.id === sel ? "selected" : ""}>${esc(m.name)}</option>`).join("");
@@ -940,7 +954,8 @@
       <div class="grid2" id="lterms"><div class="field"><label>Months</label><input type="number" name="months" id="lmo" value="${s.loanMonths}" min="1" max="60"></div>
       <div class="field"><label>Interest % a year</label><input type="number" name="rate" id="lr" value="${s.loanRate}" step="0.5"></div></div>
       <label class="chip" id="loff" hidden><input type="checkbox" name="offset"> <span id="lofft"></span></label>
-      <div class="note pink" id="lsum"></div><div class="err" id="lerr"></div>
+      <div class="note pink" id="lsum"></div>
+      <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note" placeholder="e.g. school fees, approved at December meeting"></div><div class="err" id="lerr"></div>
       <input type="hidden" name="type" id="ltype" value="normal">`,
     (f) => {
       const type = f.get("type"), mid = f.get("memberId"), amount = num(f.get("amount"));
@@ -948,7 +963,7 @@
       const months = type === "emergency" ? s.emergMonths : Math.max(1, num(f.get("months")));
       const rate = type === "emergency" ? s.emergRate : num(f.get("rate"));
       const inst = type === "emergency" ? (amount * (1 + rate / 100)) / months : pmt(amount, rate, months);
-      const loan = { id: uid(), memberId: mid, type, amount, months, rate, instalment: Math.round(inst), date: f.get("date") || today() };
+      const loan = { id: uid(), memberId: mid, type, amount, months, rate, instalment: Math.round(inst), date: f.get("date") || today(), note: String(f.get("note") || "").trim() };
       const old = type === "normal" ? normalLoan(mid) : null;
       if (old && f.get("offset")) {
         const bal = ledger(old).balance; const payoff = Math.round(bal + (bal * old.rate) / 1200);
@@ -964,7 +979,7 @@
       $("loff").hidden = !old;
       if (old) $("lofft").textContent = "Clear her current loan (" + money(ledger(old).balance) + ") from this one";
       let html;
-      if (type === "emergency") { const tot = a * (1 + s.emergRate / 100); html = `Up to ${money(s.emergMax)} · ${s.emergRate}% · ${s.emergMonths} months<br>Repays <b>${money(tot / s.emergMonths)}</b> a month, <b>${money(tot)}</b> in total`; }
+      if (type === "emergency") { const tot = a * (1 + s.emergRate / 100); html = `Up to ${money(s.emergMax)} · ${s.emergRate}% · repaid within ${s.emergMonths} months<br>Total to repay <b>${money(tot)}</b>, in any amounts before the deadline`; }
       else { const mo = Math.max(1, num($("lmo").value)), r = num($("lr").value), p = pmt(a, r, mo); html = `Her limit: <b>${money(loanLimit(mid))}</b><br>Instalment <b>${money(p)}</b> a month, <b>${money(p * mo)}</b> in total`; }
       $("lsum").innerHTML = html; $("lerr").textContent = a ? loanProblem(type, mid, a) || "" : "";
     };
@@ -992,13 +1007,14 @@
       <div class="grid2"><div class="field"><label id="ebl">Principal balance</label><input type="number" name="balance" required></div>
       <div class="field"><label>Monthly instalment</label><input type="number" name="inst" required></div></div>
       <div class="grid2"><div class="field"><label>Term (months)</label><input type="number" name="months" value="${s.loanMonths}"></div>
-      <div class="field"><label>Interest %</label><input type="number" name="rate" value="${s.loanRate}" step="0.5"></div></div>`,
+      <div class="field"><label>Interest %</label><input type="number" name="rate" value="${s.loanRate}" step="0.5"></div></div>
+      <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note"></div>`,
     (f) => {
       const type = f.get("type"), emerg = type === "emergency";
       const rate = num(f.get("rate")), orig = num(f.get("orig")), bal = num(f.get("balance"));
       // Emergency balances are entered as the amount still owed; store as the equivalent principal
       const amount = emerg ? bal / (1 + rate / 100) : bal;
-      S.loans.push({ id: uid(), memberId: f.get("memberId"), type, opening: true, amount, origAmount: orig, origDate: f.get("origDate"), date: s.openingDate, months: num(f.get("months")), rate, instalment: num(f.get("inst")) });
+      S.loans.push({ id: uid(), memberId: f.get("memberId"), type, opening: true, amount, origAmount: orig, origDate: f.get("origDate"), date: s.openingDate, months: num(f.get("months")), rate, instalment: num(f.get("inst")), note: String(f.get("note") || "").trim() });
       save(); toast("Loan added"); render();
     });
     document.getElementById("et").onclick = (e) => {
@@ -1015,9 +1031,10 @@
       <div class="field"><label>Type</label><select name="type"><option value="normal">Loan</option><option value="emergency">Emergency</option></select></div>
       <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" required></div><div class="field"><label>Months</label><input type="number" name="months" value="24"></div></div>
       <div class="grid2"><div class="field"><label>Date taken</label><input type="date" name="date" required></div><div class="field"><label>Date closed</label><input type="date" name="closedDate" required></div></div>
-      <div class="field"><label>Interest paid (optional)</label><input type="number" name="interestPaid"></div>`,
+      <div class="field"><label>Interest paid (optional)</label><input type="number" name="interestPaid"></div>
+      <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note"></div>`,
     (f) => {
-      S.loans.push({ id: uid(), memberId: f.get("memberId"), type: f.get("type"), closed: true, amount: num(f.get("amount")), months: num(f.get("months")), rate: f.get("type") === "emergency" ? S.settings.emergRate : S.settings.loanRate, instalment: 0, date: f.get("date"), closedDate: f.get("closedDate"), interestPaid: num(f.get("interestPaid")) });
+      S.loans.push({ id: uid(), memberId: f.get("memberId"), type: f.get("type"), closed: true, amount: num(f.get("amount")), months: num(f.get("months")), rate: f.get("type") === "emergency" ? S.settings.emergRate : S.settings.loanRate, instalment: 0, date: f.get("date"), closedDate: f.get("closedDate"), interestPaid: num(f.get("interestPaid")), note: String(f.get("note") || "").trim() });
       save(); toast("Saved"); render();
     });
   }
@@ -1025,8 +1042,9 @@
     const l = S.loans.find((x) => x.id === loanId), L = ledger(l);
     openSheet("Record a repayment", `<div class="note">${esc(mname(l.memberId))} · ${l.type === "emergency" ? "owes" : "balance"} <b>${money(l.type === "emergency" ? L.owed : L.balance)}</b></div>
       <div class="grid2"><div class="field"><label>Amount</label><input type="number" inputmode="numeric" name="amount" value="${Math.round(l.instalment)}" required></div>
-      <div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>`,
-    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.repayments.push({ id: uid(), loanId, amount: a, date: f.get("date") || today() }); save(); toast("Saved"); render(); });
+      <div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>
+      <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note"></div>`,
+    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.repayments.push({ id: uid(), loanId, amount: a, date: f.get("date") || today(), note: String(f.get("note") || "").trim() }); save(); toast("Saved"); render(); });
   }
 
   /* ================= More ================= */
@@ -1034,7 +1052,7 @@
     const g = groupTotals();
     const item = (h, i, title, meta) => `<a class="row" href="#/${h}"><div class="avatar">${ic(i)}</div><div class="main"><div class="title">${title}</div><div class="meta">${meta}</div></div>${ic("chev").replace("<svg", '<svg class="chev"')}</a>`;
     return topbar("More") + `<div class="list">
-      ${item("reports", "doc", "Month-end reports", "PDF and Excel")}
+      ${item("reports", "doc", "Reports", "Month-end and year to date")}
       ${item("profit", "piggy", "Profit share", "Share interest by contributions")}
       ${item("jamii", "heart", "Jamii", money(g.jamii))}
       ${item("events", "cal", "Trips & events", S.events.length ? S.events.length + " recorded" : "Trips, AGM and other group spending")}
@@ -1135,7 +1153,10 @@
   /* ================= Reports ================= */
   function viewReports() {
     const list = [...S.months].sort((a, b) => b.month.localeCompare(a.month));
-    return topbar("Month-end reports", "more") +
+    const yr = ytdRange();
+    return topbar("Reports", "more") +
+      `<a class="card ytd-card" href="#/report/ytd"><div><div class="eyebrow">Year to date</div><b>${fdate(yr.from)} to ${fdate(yr.to)}</b></div>${ic("chev")}</a>
+      <div class="section-title"><h2>Month-end reports</h2></div>` +
       (list.length ? `<div class="list">${list.map((mt) => `<a class="row" href="#/report/${mt.month}">${dblock(mt.month)}<div class="main"><div class="title">${monthLabel(mt.month)}</div><div class="meta">Report as at ${fdate(mt.date)}</div></div>${ic("chev").replace("<svg", '<svg class="chev"')}</a>`).join("")}</div>` : empty("Reports appear here once a month is recorded.", "doc")) +
       `<a class="btn ghost block" href="#/report/opening">${ic("doc")}Opening balances report</a>`;
   }
@@ -1149,6 +1170,7 @@
     return { ym, opening, upto, mt, g, members, loans, title: opening ? "Opening balances" : monthLabel(ym) };
   }
   function viewReport(ym) {
+    if (ym === "ytd") return viewYtd();
     if (ym === "latest") { const l = [...S.months].sort((a, b) => b.month.localeCompare(a.month))[0]; ym = l ? l.month : "opening"; }
     const R = reportData(ym), g = R.g;
     const sum = (f) => R.members.reduce((a, x) => a + f(x), 0);
@@ -1199,6 +1221,85 @@
         </tbody></table>
         <div class="rp-foot">Prepared ${fdate(today())} · ${esc(S.settings.groupName)}</div>
       </div>`;
+  }
+  /* Year to date: what came in and went out since the start of the group's year */
+  function ytdRange() {
+    const s = S.settings, fy = num(s.fyStart) || 1, t = today();
+    let y = Number(t.slice(0, 4)); if (Number(t.slice(5, 7)) < fy) y -= 1;
+    const yearStart = `${y}-${String(fy).padStart(2, "0")}-01`;
+    const from = yearStart > s.openingDate ? yearStart : dayAfter(s.openingDate);
+    return { yearStart, from, to: monthEnd(t.slice(0, 7)) }; // includes this month's payments
+  }
+  function ytdData() {
+    const { yearStart, from, to } = ytdRange();
+    const before = dayBefore(from);
+    const g0 = groupTotals(before), g1 = groupTotals(to);
+    const d = (k) => g1[k] - g0[k];
+    const months = S.months.filter((m) => m.date >= from && m.month <= to.slice(0, 7)).sort((a, b) => a.month.localeCompare(b.month));
+    const members = S.members.filter((m) => m.active !== false || memberTotals(m.id, to).total).sort(byName).map((m, i) => {
+      let shares = 0, jamii = 0, repaid = 0;
+      for (const mt of months) { const e = mt.entries[m.id]; if (e) { shares += num(e.shares); jamii += num(e.jamii); repaid += num(e.repay) + num(e.erepay); } }
+      const t1 = memberTotals(m.id, to), t0 = memberTotals(m.id, before);
+      return { n: i + 1, m, shares, jamii, repaid, interest: t1.interest - t0.interest, fines: t1.fines - t0.fines, total: t1.total, principal: t1.principal };
+    });
+    const monthRows = months.map((mt) => { const x = monthTotals(mt); const fines = S.fines.filter((f) => f.monthId === mt.id).reduce((a, f) => a + f.amount, 0); return { mt, ...x, fines }; });
+    return { yearStart, from, to, g0, g1, members, monthRows,
+      flows: { received: d("sharesIn") + d("jamiiIn") + d("repaid") + d("finesIn"), interest: d("interestIn"), disbursed: d("disbursed"), payouts: d("payouts"), bankNet: d("bankInt") - d("bankChg"), expenses: d("expenses"), eventIn: d("eventIn"), profitPaid: d("profitPaid"), shares: d("sharesIn"), jamii: d("jamiiIn"), repaid: d("repaid"), fines: d("finesIn") } };
+  }
+  function viewYtd() {
+    const Y = ytdData(), F = Y.flows, T = (x) => `<td class="n">${fmt(x)}</td>`;
+    const sum = (k) => Y.members.reduce((a, x) => a + x[k], 0);
+    const note = Y.from > Y.yearStart ? `<p class="muted small">Records in the app start on ${fdate(dayAfter(S.settings.openingDate))}, so this year to date begins there.</p>` : "";
+    return `<div class="no-print">${topbar("Year to date", "reports")}
+      <div class="btn-row" style="margin-bottom:16px"><button class="btn" data-act="printReport">${ic("print")}Save as PDF</button><button class="btn ghost" data-act="excelYtd">${ic("sheet")}Excel</button></div></div>
+      <div class="report" id="report">
+        <div class="rp-head"><div><div class="rp-kicker">Year-to-date report</div><h1>${styledName(S.settings.groupName)}</h1></div><div class="rp-date"><b>${fdate(Y.from)} to ${fdate(Y.to)}</b><span>Prepared ${fdate(today())}</span></div></div>
+        ${note}
+        <div class="rp-tiles">
+          <div><small>Received from members</small><b>${money(F.received)}</b></div>
+          <div><small>Interest earned</small><b>${money(F.interest)}</b></div>
+          <div><small>Loans paid out</small><b>${money(F.disbursed)}</b></div>
+          <div><small>Bank balance now</small><b>${money(Y.g1.bank)}</b></div>
+        </div>
+        <h2>Members this year</h2>
+        <div class="rp-scroll"><table><thead><tr><th>#</th><th>Name</th><th>Hisa</th><th>Jamii</th><th>Loan repaid</th><th>Interest paid</th><th>Fines paid</th><th>Total contributions</th><th>Loan balance</th></tr></thead>
+        <tbody>${Y.members.map((x) => `<tr><td>${x.n}</td><td class="nm">${esc(x.m.name)}</td>${T(x.shares)}${T(x.jamii)}${T(x.repaid)}${T(x.interest)}${T(x.fines)}<td class="n b">${fmt(x.total)}</td><td class="n pk">${x.principal >= 1 ? fmt(x.principal) : "-"}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td></td><td>Total</td>${T(sum("shares"))}${T(sum("jamii"))}${T(sum("repaid"))}${T(sum("interest"))}${T(sum("fines"))}${T(sum("total"))}${T(sum("principal"))}</tr></tfoot></table></div>
+        <h2>Month by month</h2>
+        ${Y.monthRows.length ? `<div class="rp-scroll"><table><thead><tr><th>Month</th><th>Hisa</th><th>Jamii</th><th>Repayments</th><th>Fines charged</th><th>Received</th></tr></thead>
+        <tbody>${Y.monthRows.map((r) => `<tr><td class="nm">${monthLabel(r.mt.month)}</td>${T(r.shares)}${T(r.jamii)}${T(r.repay)}${T(r.fines)}<td class="n b">${fmt(r.total)}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td>Total</td>${T(Y.monthRows.reduce((a, r) => a + r.shares, 0))}${T(Y.monthRows.reduce((a, r) => a + r.jamii, 0))}${T(Y.monthRows.reduce((a, r) => a + r.repay, 0))}${T(Y.monthRows.reduce((a, r) => a + r.fines, 0))}${T(Y.monthRows.reduce((a, r) => a + r.total, 0))}</tr></tfoot></table></div>` : `<p class="muted">No months recorded yet this year.</p>`}
+        <h2>Funds</h2>
+        <table class="rp-funds"><tbody>
+          <tr><td>Bank balance on ${fdate(dayBefore(Y.from))}</td>${T(Y.g0.bank)}</tr>
+          <tr><td>Hisa and Jamii received</td>${T(F.shares + F.jamii)}</tr>
+          <tr><td>Loan repayments received</td>${T(F.repaid)}</tr>
+          <tr><td>Fines received</td>${T(F.fines)}</tr>
+          <tr><td>Bank interest less charges</td>${T(F.bankNet)}</tr>
+          ${F.eventIn ? `<tr><td>Trip and event payments from members</td>${T(F.eventIn)}</tr>` : ""}
+          <tr><td>Loans paid out</td><td class="n pk">(${fmt(F.disbursed)})</td></tr>
+          <tr><td>Rambi rambi paid</td><td class="n pk">(${fmt(F.payouts)})</td></tr>
+          <tr><td>Expenses</td><td class="n pk">(${fmt(F.expenses)})</td></tr>
+          ${F.profitPaid ? `<tr><td>Profit share paid out</td><td class="n pk">(${fmt(F.profitPaid)})</td></tr>` : ""}
+          <tr class="b"><td>Bank balance now</td>${T(Y.g1.bank)}</tr>
+          <tr><td>of which Jamii fund</td>${T(Y.g1.jamii)}</tr>
+          <tr><td>Loans outstanding (principal)</td>${T(Y.g1.principalOut + Y.g1.emergOut)}</tr>
+        </tbody></table>
+        <div class="rp-foot">Prepared ${fdate(today())} · ${esc(S.settings.groupName)}</div>
+      </div>`;
+  }
+  async function excelYtd() {
+    const XLSX = await loadXLSX(), Y = ytdData(), F = Y.flows, r0 = Math.round, wb = XLSX.utils.book_new();
+    const head = [[S.settings.groupName.toUpperCase() + " - YEAR TO DATE " + fdate(Y.from).toUpperCase() + " TO " + fdate(Y.to).toUpperCase()], []];
+    const m = head.concat([["S/N", "Name", "Hisa", "Jamii", "Loan repaid", "Interest paid", "Fines paid", "Total contributions", "Loan balance"]], Y.members.map((x) => [x.n, x.m.name, r0(x.shares), r0(x.jamii), r0(x.repaid), r0(x.interest), r0(x.fines), r0(x.total), r0(x.principal)]));
+    const s = (k) => r0(Y.members.reduce((a, x) => a + x[k], 0));
+    m.push(["", "TOTAL", s("shares"), s("jamii"), s("repaid"), s("interest"), s("fines"), s("total"), s("principal")]);
+    const ws1 = XLSX.utils.aoa_to_sheet(m); ws1["!cols"] = [{ wch: 5 }, { wch: 24 }].concat(Array(7).fill({ wch: 16 })); XLSX.utils.book_append_sheet(wb, ws1, "Members");
+    const mm = head.concat([["Month", "Hisa", "Jamii", "Repayments", "Fines charged", "Received"]], Y.monthRows.map((x) => [monthLabel(x.mt.month), r0(x.shares), r0(x.jamii), r0(x.repay), r0(x.fines), r0(x.total)]));
+    const ws2 = XLSX.utils.aoa_to_sheet(mm); ws2["!cols"] = [{ wch: 18 }].concat(Array(5).fill({ wch: 16 })); XLSX.utils.book_append_sheet(wb, ws2, "Month by month");
+    const f = head.concat([["Item", "Amount"], ["Bank balance at start", r0(Y.g0.bank)], ["Hisa and Jamii received", r0(F.shares + F.jamii)], ["Loan repayments received", r0(F.repaid)], ["Fines received", r0(F.fines)], ["Bank interest less charges", r0(F.bankNet)], ["Trip and event payments", r0(F.eventIn)], ["Loans paid out", -r0(F.disbursed)], ["Rambi rambi paid", -r0(F.payouts)], ["Expenses", -r0(F.expenses)], ["Profit share paid out", -r0(F.profitPaid)], ["Bank balance now", r0(Y.g1.bank)], ["Jamii fund", r0(Y.g1.jamii)], ["Interest earned this year", r0(F.interest)], ["Loans outstanding (principal)", r0(Y.g1.principalOut + Y.g1.emergOut)]]);
+    const ws3 = XLSX.utils.aoa_to_sheet(f); ws3["!cols"] = [{ wch: 32 }, { wch: 18 }]; XLSX.utils.book_append_sheet(wb, ws3, "Funds");
+    XLSX.writeFile(wb, `${S.settings.groupName.replace(/\W+/g, "-")}-year-to-date-${Y.to}.xlsx`);
   }
   function loadXLSX() {
     return new Promise((res, rej) => { if (window.XLSX) return res(window.XLSX); const s = document.createElement("script"); s.src = "vendor/xlsx.full.min.js"; s.onload = () => res(window.XLSX); s.onerror = rej; document.head.appendChild(s); });
@@ -1270,7 +1371,7 @@
       <div class="btn-row" style="margin-bottom:6px"><button class="btn" data-act="addEventPay" data-id="${id}">${ic("plus")}${owed.length ? "Record a payment" : "Member payment"}</button><button class="btn ghost" data-act="addTxn" data-id="${id}">${ic("doc")}Add a cost</button></div>
       <div class="section-title"><h2>Balances to pay</h2><a href="#" data-act="addOwed" data-id="${id}">Add</a></div>
       ${owed.length ? `<div class="list">${owed.sort((a, b) => b.left - a.left).map((r) => `<div class="row"><div class="avatar">${esc(initials(mname(r.o.memberId)))}</div>
-        <div class="main"><div class="title">${esc(mname(r.o.memberId))}</div>${r.paid ? `<div class="meta">Paid ${money(r.paid)} of ${money(r.o.amount)}</div>` : ""}</div>
+        <div class="main"><div class="title">${esc(mname(r.o.memberId))}</div>${r.paid ? `<div class="meta">Paid ${money(r.paid)} of ${money(r.o.amount)}</div>` : ""}${noteLine(S.eventPays.filter((p) => p.eventId === ev.id && p.memberId === r.o.memberId && p.note).map((p) => p.note).join(" · "))}</div>
         <div class="end">${r.left >= 1 ? `<span class="bad-t">${money(r.left)}</span><small>left</small>` : `<span class="pill ok">Settled</span>`}</div>
         <button class="icon-btn sm" data-act="delOwed" data-id="${r.o.id}" aria-label="Remove">×</button></div>`).join("")}</div>`
         : empty("Add each person's share of the cost that is still to pay.", "check")}
@@ -1297,12 +1398,14 @@
     const owing = eventOwedRows(S.events.find((e) => e.id === eventId) || { id: "" }).filter((r) => r.left >= 1);
     const opts = owing.length ? owing.map((r) => `<option value="${r.o.memberId}">${esc(mname(r.o.memberId))} (owes ${money(r.left)})</option>`).join("") + S.members.filter((m) => m.active !== false && !owing.some((r) => r.o.memberId === m.id)).sort(byName).map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("") : memberOptions();
     openSheet(owing.length ? "Trip payment" : "Member payment", `<div class="field"><label>Member</label><select name="memberId">${opts}</select></div>
-      <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" required></div><div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>`,
-    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.eventPays.push({ id: uid(), eventId, memberId: f.get("memberId"), amount: a, date: f.get("date") || today() }); save(); toast("Saved"); render(); });
+      <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" required></div><div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>
+      <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note"></div>`,
+    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.eventPays.push({ id: uid(), eventId, memberId: f.get("memberId"), amount: a, date: f.get("date") || today(), note: String(f.get("note") || "").trim() }); save(); toast("Saved"); render(); });
   }
 
   /* ================= Profit share ================= */
   const dayAfter = (d) => { const x = new Date(d + "T00:00:00"); x.setDate(x.getDate() + 1); return iso(x); };
+  const dayBefore = (d) => { const x = new Date(d + "T00:00:00"); x.setDate(x.getDate() - 1); return iso(x); };
   let PF = null; // preview state
   function profitDefaults() {
     const last = [...S.profits].sort((a, b) => b.to.localeCompare(a.to))[0];
@@ -1421,6 +1524,7 @@
         <div class="card"><h3>Loans</h3><div class="grid2">${f("loanRate", "Interest % a year")}${f("loanMax", "Maximum loan")}</div>
           <div class="grid2">${f("coverRatio", "Loan up to × contributions")}${f("loanMonths", "Usual term (months)")}</div>
           <div class="grid2">${f("emergMax", "Emergency maximum")}${f("emergRate", "Emergency interest %")}</div>${f("emergMonths", "Emergency term (months)")}</div>
+        <div class="card"><h3>Year-to-date report</h3><div class="field nomargin"><label>Year starts in</label><select name="fyStart">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${num(s.fyStart || 1) === i + 1 ? "selected" : ""}>${new Date(2026, i, 1).toLocaleDateString("en-GB", { month: "long" })}</option>`).join("")}</select></div></div>
         <div class="card"><h3>Rambi rambi</h3><div class="grid2">${f("payParent", "Parent or child")}${f("payInlaw", "Parent-in-law")}</div>${f("payMember", "Member")}</div>
         <div class="card"><h3>PIN lock on this device</h3><div class="field nomargin"><input type="password" inputmode="numeric" name="pin" maxlength="4" value="${esc(s.pin)}" placeholder="4 digits, optional"></div></div>
         <button class="btn block" type="submit" style="margin-bottom:14px">Save settings</button>
@@ -1444,7 +1548,7 @@
     document.getElementById("setf").onsubmit = (e) => {
       e.preventDefault(); const f = new FormData(e.target), s = S.settings;
       readSetup(f);
-      ["minShare", "maxShare", "jamiiFee", "annualFee", "missFine", "latePct", "loanRate", "loanMax", "coverRatio", "loanMonths", "emergMax", "emergRate", "emergMonths", "payParent", "payInlaw", "payMember"].forEach((k) => (s[k] = num(f.get(k))));
+      ["minShare", "maxShare", "jamiiFee", "annualFee", "missFine", "latePct", "loanRate", "loanMax", "coverRatio", "loanMonths", "emergMax", "emergRate", "emergMonths", "payParent", "payInlaw", "payMember", "fyStart"].forEach((k) => (s[k] = num(f.get(k))));
       const pin = String(f.get("pin")).trim(); s.pin = /^\d{4}$/.test(pin) ? pin : "";
       if (s.pin) { unlocked = true; sessionStorage.setItem(UNLOCK_KEY, "1"); }
       save(); toast("Saved");
@@ -1494,7 +1598,7 @@
         <div class="kv"><span>Jamii</span><b>${money(t.jamii)}</b></div><div class="kv"><span>Fines paid</span><b>${money(t.fines)}</b></div><div class="kv"><span>Interest paid</span><b>${money(t.interest)}</b></div>
         ${t.unpaidFines ? `<div class="kv"><span>Fines to pay</span><b class="bad-t">${money(t.unpaidFines)}</b></div>` : ""}</div>
       <div class="section-title"><h2>My loans</h2></div>
-      ${D.loans.length ? `<div class="list">${D.loans.map((l) => `<div class="row"><div class="avatar">${ic(l.type === "emergency" ? "bolt" : "coins")}</div><div class="main"><div class="title">${money(l.amount)}${l.type === "emergency" ? " · Emergency" : ""}</div><div class="meta">${fdate(l.date)}${l.instalment ? " · " + money(l.instalment) + " a month" : ""}</div></div><div class="end">${statusPill(l.status)}<small>${l.status === "closed" ? fdate(l.closedDate) : money(l.type === "emergency" ? l.owed : l.balance)}</small></div></div>`).join("")}</div>` : empty("No loans.", "coins")}
+      ${D.loans.length ? `<div class="list">${D.loans.map((l) => `<div class="row"><div class="avatar">${ic(l.type === "emergency" ? "bolt" : "coins")}</div><div class="main"><div class="title">${money(l.amount)}${l.type === "emergency" ? " · Emergency" : ""}</div><div class="meta">${fdate(l.date)}${l.type === "emergency" ? (l.status === "closed" || l.status === "cleared" ? "" : " · due by " + fdate(addMonths(l.date, 3))) : l.instalment ? " · " + money(l.instalment) + " a month" : ""}</div></div><div class="end">${statusPill(l.status)}<small>${l.status === "closed" ? fdate(l.closedDate) : money(l.type === "emergency" ? l.owed : l.balance)}</small></div></div>`).join("")}</div>` : empty("No loans.", "coins")}
       <div class="section-title"><h2>Recent months</h2></div>
       ${D.months.length ? `<div class="list">${D.months.map((x) => `<div class="row">${dblock(x.month)}<div class="main"><div class="title">${money(x.shares)}</div><div class="meta">Jamii ${money(x.jamii)}</div></div><div class="end">${x.repay ? money(x.repay) + "<small>repaid</small>" : ""}</div></div>`).join("")}</div>` : empty("Nothing recorded yet.", "cal")}
       <div class="card"><div class="kv"><span>Group bank balance</span><b>${money(D.group.bank)}</b></div><div class="kv"><span>Jamii fund</span><b>${money(D.group.jamii)}</b></div></div>
@@ -1537,6 +1641,7 @@
       recordProfit: () => recordProfit(),
       delProfit: () => { if (confirm("Delete this profit share record? Fines it marked as paid go back to unpaid.")) { const pr = S.profits.find((x) => x.id === id); S.fines.forEach((f) => { if (f.paidProfit === id) { f.paid = false; delete f.paidDate; delete f.paidProfit; } }); S.profits = S.profits.filter((x) => x.id !== id); save(); go("profit"); } },
       excelProfit: () => excelProfit(id).catch(() => toast("Could not create the Excel file")),
+      excelYtd: () => excelYtd().catch(() => toast("Could not create the Excel file")),
       exitDemo: () => { sessionStorage.removeItem("kikoba.demo"); localStorage.removeItem("kikoba.demo"); location.href = location.pathname; },
       startDemo: () => { location.href = location.pathname + "#demo"; location.reload(); }, delTxn: () => { if (confirm("Delete this entry?")) { S.txns = S.txns.filter((x) => x.id !== id); save(); render(); } },
       printReport: () => window.print(),
@@ -1548,6 +1653,8 @@
       },
       makeAdmin: async () => { const { data, error } = await sb.rpc("make_admin", { gid: C.groupId, p_phone: normPhone(member(id).phone) }); toast(error ? authError(error) : data > 0 ? "She can now manage the books" : "She must sign in once first"); },
       changePw: () => passwordForm(),
+      memberNote: () => { const m = member(id); noteForm("Notes on " + first(m.name), m.notes, (t) => (m.notes = t)); },
+      loanNote: () => { const l = S.loans.find((x) => x.id === id); noteForm("Loan note", l.note, (t) => (l.note = t)); },
       logout: () => { if (confirm("Sign out of this device?")) logout(); }
     };
     if (acts[el.dataset.act]) acts[el.dataset.act]();

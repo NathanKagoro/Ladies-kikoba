@@ -482,3 +482,9 @@ input[type=month]:focus { border-color: var(--pink-d); box-shadow: 0 0 0 4px var
 .row .figs { gap: 8px; font-size: 11.5px; flex-wrap: nowrap; white-space: nowrap; }
 .sheet .grid2 { align-items: start; }
 .hero-top .gname a { color: var(--white); text-decoration: none; }
+.note-line { font-size: 12.5px; color: var(--pink-d); font-style: italic; margin-top: 2px; white-space: normal; }
+.card.notes { white-space: pre-wrap; font-size: 14px; line-height: 1.55; }
+.ytd-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-decoration: none; color: var(--blue-d); background: var(--pink-d) !important; }
+.ytd-card .eyebrow { color: var(--pink-l); }
+.ytd-card b { color: var(--white); font-size: 16px; }
+.ytd-card svg { width: 20px; height: 20px; color: var(--white); }
