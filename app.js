@@ -297,7 +297,9 @@
     });
   }
   async function goOnline(phone, pw) {
-    await signUpOrIn(phone, pw);
+    const user = await signUpOrIn(phone, pw);
+    const { data: mine } = await sb.from("group_admins").select("group_id").eq("user_id", user.id);
+    if (mine && mine.length) { await resolveAccess(user); return; } // already runs a group: open it instead
     const st = JSON.parse(JSON.stringify(S)); st.settings.pin = "";
     const { data, error } = await sb.rpc("create_group", { p_state: st });
     if (error) throw error;
@@ -385,10 +387,10 @@
     const choice = (h, i, title) => `<button data-go="${h}"><span class="avatar">${ic(i)}</span><span><b>${title}</b></span>${ic("chev")}</button>`;
     return `<div class="welcome">${logo}<h1>Ladies <em class="pk">Kikoba</em></h1><p>Contributions, loans and Jamii, all in one place.</p>
       <div class="choice">
-        ${sb ? choice("auth/login", "key", "Sign in") : ""}
+        ${sb ? choice("auth/login", "key", "Sign in") : choice("setup", "book", "Set up the group")}
         ${sb ? choice("auth/join", "heart", "First time? Set my password") : ""}
-        ${choice(sb ? "auth/new" : "setup", "book", "Treasurer: set up the group")}
-      </div><button class="btn ghost block" data-act="startDemo">${ic("grid")}See a demo</button></div>`;
+      </div><button class="btn ghost block" data-act="startDemo">${ic("grid")}See a demo</button>
+      ${sb ? `<p class="center-link mt"><a href="#/auth/new">Starting a brand-new group?</a></p>` : ""}</div>`;
   }
   function bindWelcome() {}
 
