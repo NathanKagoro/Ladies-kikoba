@@ -749,7 +749,7 @@
       </div>
       <div class="btn-row" style="margin-bottom:6px"><button class="btn" data-act="pay" data-ym="${mt.month}">${ic("plus")}Record a payment</button><a class="btn ghost" href="#/report/${mt.month}">${ic("doc")}Report</a></div>
       <div class="section-title"><h2>Members</h2></div>
-      <div class="list">${ms.map((r) => `<a class="row" href="#" data-act="pay" data-id="${r.m.id}" data-ym="${mt.month}"><div class="avatar">${esc(initials(r.m.name))}</div>
+      <div class="list">${ms.map((r) => `<a class="row" href="#" data-act="monthMember" data-id="${mt.id}" data-ym="${r.m.id}"><div class="avatar">${esc(initials(r.m.name))}</div>
         <div class="main"><div class="title">${esc(r.m.name)}</div><div class="meta">${parts(r.d)}</div>${noteLine(payNotes(mt.entries[r.m.id]))}</div><div class="end">${pill(r.state)}</div></a>`).join("")}</div>
       <div class="card ${applied.length ? "" : "pink"}"><h3>Close the month</h3>
         ${applied.length ? `<p class="muted small nomargin">Fines applied: ${applied.length}, total ${money(applied.reduce((a, f) => a + f.amount, 0))}. Applying again updates them if payments came in late.</p>`
@@ -765,6 +765,62 @@
       mt.entries[m.id].fine = f;
     }
     mt.closed = true; syncMonthFines(mt); save(); toast("Fines applied"); render();
+  }
+  /* Editing payments after they are saved */
+  function ensurePays(e, mt) {
+    if (!e.pays || !e.pays.length) {
+      const t = { shares: num(e.shares), jamii: num(e.jamii), repay: num(e.repay), erepay: num(e.erepay) };
+      e.pays = t.shares || t.jamii || t.repay || t.erepay ? [{ date: mt.date, note: "", ...t }] : [];
+    }
+    return e.pays;
+  }
+  // Totals and loan repayments for a member's month always follow her list of payments
+  function rebuildEntry(mt, mid) {
+    const e = mt.entries[mid]; if (!e) return;
+    const mine = (r) => r.monthId === mt.id && (S.loans.find((l) => l.id === r.loanId) || {}).memberId === mid;
+    const old = S.repayments.filter(mine), d = monthDue(mid, mt);
+    const loanFor = (type) => { const r = old.find((x) => (S.loans.find((l) => l.id === x.loanId) || {}).type === type); return r ? r.loanId : type === "emergency" ? d.emerg && d.emerg.loan.id : d.normal && d.normal.loan.id; };
+    const nId = loanFor("normal"), eId = loanFor("emergency");
+    const sum = (k) => e.pays.reduce((a, p) => a + num(p[k]), 0);
+    e.shares = sum("shares"); e.jamii = sum("jamii"); e.repay = nId ? sum("repay") : 0; e.erepay = eId ? sum("erepay") : 0;
+    S.repayments = S.repayments.filter((r) => !mine(r));
+    if (e.repay > 0) S.repayments.push({ id: uid(), loanId: nId, date: mt.date, amount: e.repay, monthId: mt.id });
+    if (e.erepay > 0) S.repayments.push({ id: uid(), loanId: eId, date: mt.date, amount: e.erepay, monthId: mt.id });
+    if (mt.closed) { e.fine = finesFor(mid, mt); syncMonthFines(mt); }
+    if (!e.pays.length && !e.shares && !e.jamii && !e.repay && !e.erepay && !num(e.fine)) delete mt.entries[mid];
+  }
+  function monthMemberSheet(mtId, mid) {
+    const mt = S.months.find((m) => m.id === mtId); if (!mt) return;
+    const e = mt.entries[mid], pays = e ? ensurePays(e, mt) : [];
+    const line = (p) => [p.shares ? "Hisa " + money(p.shares) : "", p.jamii ? "Jamii " + money(p.jamii) : "", p.repay ? "Loan " + money(p.repay) : "", p.erepay ? "Emergency " + money(p.erepay) : ""].filter(Boolean).join(" · ") || "Nothing";
+    openSheet(mname(mid) + " · " + monthLabel(mt.month), pays.length ? `<p class="muted small nomargin" style="margin-bottom:10px">Tap a payment to change or delete it.</p>
+      <div class="list">${pays.map((p, i) => `<a class="row" href="#" data-act="editPay" data-id="${mt.id}" data-ym="${mid}" data-i="${i}"><div class="main"><div class="title">${money(num(p.shares) + num(p.jamii) + num(p.repay) + num(p.erepay))}</div><div class="meta">${fdate(p.date)} · ${line(p)}</div>${noteLine(p.note)}</div>${ic("chev").replace("<svg", '<svg class="chev"')}</a>`).join("")}</div>`
+      : `<p class="muted">No payments recorded for ${esc(first(mname(mid)))} in ${monthLabel(mt.month)} yet.</p>`,
+    () => { setTimeout(() => paymentForm(mid, mt.month), 0); }, null, "Record a payment");
+  }
+  function editPayForm(mtId, mid, i) {
+    const mt = S.months.find((m) => m.id === mtId), e = mt && mt.entries[mid]; if (!e) return;
+    const p = ensurePays(e, mt)[i]; if (!p) return;
+    const d = monthDue(mid, mt), hasN = d.normal || num(p.repay), hasE = d.emerg || num(p.erepay);
+    const fld = (n, l, v) => `<div class="field"><label>${l}</label><input type="number" inputmode="numeric" name="${n}" value="${Math.round(num(v) * 100) / 100}" min="0"></div>`;
+    openSheet("Edit payment", `<div class="note">${esc(mname(mid))} · ${monthLabel(mt.month)}</div>
+      <div class="field"><label>Date received</label><input type="date" name="date" value="${p.date || mt.date}"></div>
+      <div class="grid2">${fld("shares", "Hisa", p.shares)}${fld("jamii", "Jamii", p.jamii)}</div>
+      ${hasN || hasE ? `<div class="grid2">${hasN ? fld("repay", "Loan repayment", p.repay) : ""}${hasE ? fld("erepay", "Emergency loan", p.erepay) : ""}</div>` : ""}
+      <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note" value="${esc(p.note || "")}"></div>`,
+    (f) => {
+      Object.assign(p, { date: f.get("date") || p.date, shares: num(f.get("shares")), jamii: num(f.get("jamii")), repay: num(f.get("repay")), erepay: num(f.get("erepay")), note: String(f.get("note") || "").trim(), edited: today() });
+      rebuildEntry(mt, mid); save(); toast("Payment updated"); render();
+    }, () => { e.pays.splice(i, 1); rebuildEntry(mt, mid); save(); render(); });
+  }
+  function editRepayForm(rid) {
+    const r = S.repayments.find((x) => x.id === rid); if (!r) return;
+    if (r.monthId) { monthMemberSheet(r.monthId, (S.loans.find((l) => l.id === r.loanId) || {}).memberId); return; }
+    openSheet("Edit repayment", `<div class="grid2"><div class="field"><label>Amount</label><input type="number" inputmode="numeric" name="amount" value="${r.amount}" required></div>
+      <div class="field"><label>Date</label><input type="date" name="date" value="${r.date}"></div></div>
+      <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note" value="${esc(r.note || "")}"></div>`,
+    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; Object.assign(r, { amount: a, date: f.get("date") || r.date, note: String(f.get("note") || "").trim() }); save(); toast("Repayment updated"); render(); },
+    () => { S.repayments = S.repayments.filter((x) => x.id !== rid); save(); render(); });
   }
   function paymentForm(mid, ym, claim) {
     if (!S.members.length) { toast("Add members first"); return; }
@@ -1050,7 +1106,7 @@
       ${noteCard(l.note, "loanNote", id, "Notes")}
       ${!l.closed && s !== "cleared" ? `<button class="btn block" data-act="repay" data-id="${id}">${ic("plus")}Record a repayment</button>` : ""}
       ${l.closed ? "" : `${reps.length || !(l.history || []).length ? `<div class="section-title"><h2>Repayments</h2></div>` : ""}
-      ${reps.length ? `<div class="list">${reps.map((x) => `<div class="row"><div class="main"><div class="title">${money(x.r.amount)}</div><div class="meta">${fdate(x.r.date)} · interest ${money(x.interest)} · principal ${money(x.principal)}</div>${noteLine(x.r.note || (x.r.monthId ? payNotes((S.months.find((m) => m.id === x.r.monthId) || { entries: {} }).entries[l.memberId]) : ""))}</div><div class="end">${money(x.balance)}<small>left</small></div>${x.r.monthId ? "" : `<button class="icon-btn sm" data-act="delRepay" data-id="${x.r.id}" aria-label="Delete">×</button>`}</div>`).join("")}</div>` : (l.history || []).length ? "" : empty("No repayments yet.", "coins")}
+      ${reps.length ? `<div class="list">${reps.map((x) => `<a class="row" href="#" data-act="editRepay" data-id="${x.r.id}"><div class="main"><div class="title">${money(x.r.amount)}</div><div class="meta">${fdate(x.r.date)} · interest ${money(x.interest)} · principal ${money(x.principal)}</div>${noteLine(x.r.note || (x.r.monthId ? payNotes((S.months.find((m) => m.id === x.r.monthId) || { entries: {} }).entries[l.memberId]) : ""))}</div><div class="end">${money(x.balance)}<small>left</small></div>${ic("chev").replace("<svg", '<svg class="chev"')}</a>`).join("")}</div>` : (l.history || []).length ? "" : empty("No repayments yet.", "coins")}
       ${histList(l)}`}
       <button class="btn danger block mt" data-act="delLoan" data-id="${id}">Delete loan</button>`;
   }
@@ -1959,10 +2015,10 @@
   }
 
   /* ================= Sheet ================= */
-  function openSheet(title, body, onSubmit, onDelete) {
+  function openSheet(title, body, onSubmit, onDelete, saveLabel) {
     const root = document.getElementById("sheet-root");
     root.innerHTML = `<div class="sheet-bg"><form class="sheet" novalidate><div class="grab"></div><h2>${esc(title)}</h2>${body}
-      <div class="btn-row mt"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" type="submit">Save</button></div>
+      <div class="btn-row mt"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" type="submit">${saveLabel || "Save"}</button></div>
       ${onDelete ? `<button type="button" class="btn danger block mt" data-delete>Delete</button>` : ""}</form></div>`;
     const bg = root.firstElementChild, form = bg.querySelector("form");
     bg.addEventListener("click", (e) => { if (e.target === bg || e.target.closest("[data-close]")) closeSheet(); });
@@ -1983,6 +2039,9 @@
       addPayout: () => payoutForm(), delPayout: () => { if (confirm("Delete this entry?")) { S.payouts = S.payouts.filter((p) => p.id !== id); save(); render(); } },
       addFine: () => fineForm(),
       fineInfo: () => fineInfo(id),
+      monthMember: () => monthMemberSheet(id, el.dataset.ym),
+      editPay: () => { closeSheet(); editPayForm(id, el.dataset.ym, Number(el.dataset.i)); },
+      editRepay: () => editRepayForm(id),
       claimNew: () => claimForm(),
       claimCancel: () => { if (confirm("Cancel this report?")) sb.rpc("cancel_claim", { p_id: id }).then(pullClaims).then(render).catch(() => toast("Could not cancel")); },
       claimOk: () => { const c = CLAIMS.find((x) => x.id === id), m = c && claimMember(c); if (!m) { toast("No member has this phone number"); return; } paymentForm(m.id, (c.paid_on || today()).slice(0, 7), c); },
