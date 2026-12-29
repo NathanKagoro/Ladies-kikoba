@@ -58,6 +58,11 @@
     const b = blank();
     const n = Object.assign(b, d || {}, { settings: Object.assign(b.settings, (d && d.settings) || {}) });
     ["members", "months", "loans", "repayments", "fines", "payouts", "txns", "events", "eventPays", "eventOwed", "profits"].forEach((k) => { if (!Array.isArray(n[k])) n[k] = []; });
+    // Older copies kept "cost if she goes" on the trip; now every trip member is one entry with a going switch
+    for (const ev of n.events) if (ev.quotes) {
+      for (const [mid, a] of Object.entries(ev.quotes)) if (!n.eventOwed.some((o) => o.eventId === ev.id && o.memberId === mid)) n.eventOwed.push({ id: mid.slice(0, 6) + ev.id.slice(0, 6), eventId: ev.id, memberId: mid, amount: a, from: "", going: false });
+      delete ev.quotes;
+    }
     return n;
   }
   function load() {
@@ -1564,8 +1569,9 @@
         : empty("Record trips, the AGM and other group spending here. Members' own payments towards a trip can be tracked too.", "cal"));
   }
   // Money members owe back to the group for a trip (kept on the trip, not on members' profiles)
-  function eventOwedRows(ev, upto = "9999-12-31") {
-    return S.eventOwed.filter((o) => o.eventId === ev.id).map((o) => {
+  const isGoing = (o) => o.going !== false;
+  function eventOwedRows(ev, upto = "9999-12-31", all = false) {
+    return S.eventOwed.filter((o) => o.eventId === ev.id && (all || isGoing(o))).map((o) => {
       const paid = S.eventPays.filter((p) => p.eventId === ev.id && p.memberId === o.memberId && p.date <= upto && p.date > (o.from || "0000")).reduce((a, p) => a + p.amount, 0);
       return { o, paid, left: Math.max(0, o.amount - paid) };
     });
@@ -1591,51 +1597,45 @@
         <div class="hero-rule"></div>${heroMain}</div>
       ${ev.note ? `<div class="note">${esc(ev.note)}</div>` : ""}
       <div class="btn-row" style="margin-bottom:6px"><button class="btn" data-act="addEventPay" data-id="${id}">${ic("plus")}${owed.length ? "Record a payment" : "Member payment"}</button><button class="btn ghost" data-act="addTxn" data-id="${id}">${ic("doc")}Add a cost</button></div>
-      <div class="section-title"><h2>Balances to pay</h2><a href="#" data-act="addOwed" data-id="${id}">Add</a></div>
+      <div class="section-title"><h2>Balances to pay</h2></div>
       ${owed.length ? `<div class="list">${owed.sort((a, b) => b.left - a.left).map((r) => `<div class="row"><div class="avatar">${esc(initials(mname(r.o.memberId)))}</div>
         <div class="main"><div class="title">${esc(mname(r.o.memberId))}</div>${r.paid ? `<div class="meta">Paid ${money(r.paid)} of ${money(r.o.amount)}</div>` : ""}${noteLine(S.eventPays.filter((p) => p.eventId === ev.id && p.memberId === r.o.memberId && p.note).map((p) => p.note).join(" · "))}</div>
         <div class="end">${r.left >= 1 ? `<span class="bad-t">${money(r.left)}</span><small>left</small>` : `<span class="pill ok">Settled</span>`}</div>
-        <button class="icon-btn sm" data-act="delOwed" data-id="${r.o.id}" aria-label="Remove">×</button></div>`).join("")}</div>`
-        : empty("Add each person's share of the cost that is still to pay.", "check")}
-      ${quoteSection(ev, owedIds)}
+        </div>`).join("")}</div>`
+        : empty("Members marked as going show here with what they still owe.", "check")}
+      ${quoteSection(ev)}
       <div class="section-title"><h2>Costs</h2></div>
       ${x.costs.length ? `<div class="list">${x.costs.sort((a, b) => b.date.localeCompare(a.date)).map(txnRow).join("")}</div>` : empty("No costs recorded in the app.", "doc")}
       ${Object.keys(byMember).length ? `<div class="section-title"><h2>Member payments</h2></div><div class="list">${Object.entries(byMember).sort((a, b) => b[1] - a[1]).map(([mid, amt]) => `<div class="row"><div class="avatar">${esc(initials(mname(mid)))}</div><div class="main"><div class="title">${esc(mname(mid))}</div><div class="meta">${x.pays.filter((p) => p.memberId === mid).map((p) => fdate(p.date)).join(", ")}</div></div><div class="end">${money(amt)}</div><button class="icon-btn sm" data-act="delEventPay" data-id="${x.pays.filter((p) => p.memberId === mid).slice(-1)[0].id}" aria-label="Delete latest">×</button></div>`).join("")}</div>` : ""}`;
   }
   // What each member would pay if she goes. Not counted as money expected until she pays or is marked as going.
-  function quoteSection(ev, owedIds) {
-    // Every member's cost for this trip if she goes: those already going (balances to pay) and those who may still join
-    const owed = S.eventOwed.filter((o) => o.eventId === ev.id);
-    const rows = owed.map((o) => ({ mid: o.memberId, v: o.amount, going: true }))
-      .concat(Object.entries(ev.quotes || {}).filter(([mid]) => !owedIds.has(mid)).map(([mid, v]) => ({ mid, v, going: false })))
-      .sort((a, b) => b.going - a.going || mname(a.mid).localeCompare(mname(b.mid)));
-    if (!rows.length) return `<div class="section-title"><h2>Cost per member</h2><a href="#" data-act="addQuote" data-id="${ev.id}">Add</a></div>${empty("Add what each member would pay if she goes.", "cal")}`;
-    const all = rows.reduce((a, r) => a + r.v, 0), going = rows.filter((r) => r.going), maybe = rows.filter((r) => !r.going);
-    return `<div class="section-title"><h2>Cost per member</h2><a href="#" data-act="addQuote" data-id="${ev.id}">Add</a></div>
-      <div class="card quote-card"><div class="kv"><span>If all ${rows.length} members go</span><b>${money(all)}</b></div>
-        <div class="kv"><span>${going.length} going</span><b>${money(going.reduce((a, r) => a + r.v, 0))}</b></div>
-        <div class="kv"><span>${maybe.length} not confirmed</span><b>${money(maybe.reduce((a, r) => a + r.v, 0))}</b></div>
-        <p class="muted small nomargin">Only members who are going count as money expected. The rest is what the trip would cost them if they go.</p></div>
-      <div class="list">${rows.map((r) => `<div class="row"><div class="avatar">${esc(initials(mname(r.mid)))}</div><div class="main"><div class="title">${esc(mname(r.mid))}</div><div class="meta">${money(r.v)}${r.going ? "" : " if she goes"}</div></div>
-        ${r.going ? `<span class="pill ok">Going</span>` : `<button class="btn soft small" data-act="quoteGoing" data-id="${ev.id}" data-ym="${r.mid}">Mark going</button><button class="icon-btn sm" data-act="delQuote" data-id="${ev.id}" data-ym="${r.mid}" aria-label="Remove">×</button>`}</div>`).join("")}</div>`;
+  function quoteSection(ev) {
+    // Every member on the trip with her cost if she goes, and a switch for going or not going
+    const rows = eventOwedRows(ev, undefined, true).sort((a, b) => isGoing(b.o) - isGoing(a.o) || mname(a.o.memberId).localeCompare(mname(b.o.memberId)));
+    const sum = (rs) => rs.reduce((a, r) => a + r.o.amount, 0), going = rows.filter((r) => isGoing(r.o)), maybe = rows.filter((r) => !isGoing(r.o));
+    return `<div class="section-title"><h2>Cost per member</h2><a href="#" data-act="addOwed" data-id="${ev.id}">Add</a></div>
+      ${rows.length ? `<div class="card quote-card"><div class="kv"><span>If all ${rows.length} members go</span><b>${money(sum(rows))}</b></div>
+        <div class="kv"><span>${going.length} going</span><b>${money(sum(going))}</b></div>
+        <div class="kv"><span>${maybe.length} not going</span><b>${money(sum(maybe))}</b></div>
+        <p class="muted small nomargin">Only members switched to going count as money expected. Tap a name to change her cost.</p></div>
+      <div class="list">${rows.map((r) => `<div class="row"><button class="row-main" data-act="editOwed" data-id="${r.o.id}"><div class="avatar">${esc(initials(mname(r.o.memberId)))}</div><div class="main"><div class="title">${esc(mname(r.o.memberId))}</div><div class="meta">${money(r.o.amount)}${r.paid ? " · paid " + money(r.paid) : ""}</div></div></button>
+        <button class="toggle ${isGoing(r.o) ? "on" : ""}" data-act="toggleGoing" data-id="${r.o.id}" aria-pressed="${isGoing(r.o)}"><span></span>${isGoing(r.o) ? "Going" : "Not going"}</button></div>`).join("")}</div>`
+        : empty("Add each member's cost for this trip.", "cal")}`;
   }
-  function quoteForm(eventId) {
-    const ev = S.events.find((e) => e.id === eventId);
-    openSheet("Cost if she goes", `<p class="muted small nomargin" style="margin-bottom:14px">Her share of the trip if she joins. It only counts as money to collect once she pays or is marked as going.</p>
-      <div class="field"><label>Member</label><select name="memberId">${memberOptions()}</select></div>
-      <div class="field"><label>Her cost</label><input type="number" name="amount" required></div>`,
-    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; ev.quotes = ev.quotes || {}; ev.quotes[f.get("memberId")] = a; save(); toast("Saved"); render(); });
-  }
-  function quoteToOwed(ev, mid) {
-    const a = ev.quotes && ev.quotes[mid]; if (!a) return;
-    if (!S.eventOwed.some((o) => o.eventId === ev.id && o.memberId === mid)) S.eventOwed.push({ id: uid(), eventId: ev.id, memberId: mid, amount: a, from: "" });
-    delete ev.quotes[mid];
-  }
-  function owedForm(eventId) {
-    openSheet("Balance to pay", `<p class="muted small nomargin" style="margin-bottom:14px">Her share of the trip cost that is still to pay. It stays on this trip, not on her profile.</p>
-      <div class="field"><label>Member</label><select name="memberId">${memberOptions()}</select></div>
-      <div class="field"><label>Balance</label><input type="number" name="amount" required></div>`,
-    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.eventOwed.push({ id: uid(), eventId, memberId: f.get("memberId"), amount: a, from: today() < S.settings.openingDate ? "0000" : "" }); save(); toast("Saved"); render(); });
+  function owedForm(eventId, o) {
+    const isNew = !o;
+    openSheet(isNew ? "Add a member to the trip" : mname(o.memberId), `<p class="muted small nomargin" style="margin-bottom:14px">Her cost for this trip. It only counts as money expected when she is switched to going. It stays on this trip, not on her profile.</p>
+      ${isNew ? `<div class="field"><label>Member</label><select name="memberId">${memberOptions()}</select></div>` : ""}
+      <div class="field"><label>Her cost</label><input type="number" name="amount" required value="${isNew ? "" : o.amount}"></div>
+      <label class="chip"><input type="checkbox" name="going" ${!isNew && isGoing(o) ? "checked" : ""}> <span>She is going</span></label>`,
+    (f) => {
+      const a = num(f.get("amount")); if (a <= 0) return false;
+      if (isNew) {
+        const mid = f.get("memberId"), ex = S.eventOwed.find((x) => x.eventId === eventId && x.memberId === mid);
+        if (ex) { ex.amount = a; ex.going = !!f.get("going"); } else S.eventOwed.push({ id: uid(), eventId, memberId: mid, amount: a, from: today() < S.settings.openingDate ? "0000" : "", going: !!f.get("going") });
+      } else { o.amount = a; o.going = !!f.get("going"); }
+      save(); toast("Saved"); render();
+    }, isNew ? null : () => { S.eventOwed = S.eventOwed.filter((x) => x.id !== o.id); save(); render(); });
   }
   function eventForm(ev) {
     const isNew = !ev; ev = ev || { fund: "jamii", date: today() };
@@ -1652,7 +1652,7 @@
     openSheet(owing.length ? "Trip payment" : "Member payment", `<div class="field"><label>Member</label><select name="memberId">${opts}</select></div>
       <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" required></div><div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>
       <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note"></div>`,
-    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.eventPays.push({ id: uid(), eventId, memberId: f.get("memberId"), amount: a, date: f.get("date") || today(), note: String(f.get("note") || "").trim() }); quoteToOwed(S.events.find((e) => e.id === eventId) || {}, f.get("memberId")); save(); toast("Saved"); render(); });
+    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.eventPays.push({ id: uid(), eventId, memberId: f.get("memberId"), amount: a, date: f.get("date") || today(), note: String(f.get("note") || "").trim() }); save(); toast("Saved"); render(); });
   }
 
   /* ================= Profit share ================= */
@@ -1888,10 +1888,8 @@
       pay: () => paymentForm(id, el.dataset.ym), applyFines: () => applyFines(id),
       addTxn: () => txnForm(id), loadRecords: () => recordsForm(),
       addEvent: () => eventForm(), editEvent: () => eventForm(S.events.find((e) => e.id === id)),
-      addEventPay: () => eventPayForm(id), addOwed: () => owedForm(id), addQuote: () => quoteForm(id),
-      quoteGoing: () => { const ev = S.events.find((e) => e.id === id); quoteToOwed(ev, el.dataset.ym); save(); toast("Added to balances to pay"); render(); },
-      delQuote: () => { const ev = S.events.find((e) => e.id === id); if (ev && ev.quotes && confirm("Remove her cost?")) { delete ev.quotes[el.dataset.ym]; save(); render(); } },
-      delOwed: () => { if (confirm("Remove this balance?")) { S.eventOwed = S.eventOwed.filter((o) => o.id !== id); save(); render(); } },
+      addEventPay: () => eventPayForm(id), addOwed: () => owedForm(id), editOwed: () => owedForm(null, S.eventOwed.find((o) => o.id === id)),
+      toggleGoing: () => { const o = S.eventOwed.find((x) => x.id === id); if (!o) return; o.going = !isGoing(o); save(); toast(o.going ? mname(o.memberId) + " is going" : mname(o.memberId) + " is not going"); render(); },
       delEventPay: () => { if (confirm("Delete this payment?")) { S.eventPays = S.eventPays.filter((x) => x.id !== id); save(); render(); } },
       recordProfit: () => recordProfit(),
       delProfit: () => { if (confirm("Delete this profit share record? Fines it marked as paid go back to unpaid.")) { const pr = S.profits.find((x) => x.id === id); S.fines.forEach((f) => { if (f.paidProfit === id) { f.paid = false; delete f.paidDate; delete f.paidProfit; } }); S.profits = S.profits.filter((x) => x.id !== id); save(); go("profit"); } },

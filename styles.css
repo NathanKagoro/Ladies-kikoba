@@ -524,3 +524,10 @@ details.stmt-row[open] summary .meta::after { content: ""; }
 .parts div { display: flex; justify-content: space-between; font-size: 13px; background: var(--blue-l); border-radius: 8px; padding: 6px 10px; color: var(--blue-d); }
 .report td.wrap { white-space: normal; }
 .quote-card { background: var(--blue-l) !important; margin-bottom: 10px; } .quote-card .kv span, .quote-card .kv b { color: var(--blue-d); }
+.row-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; border: 0; background: var(--white); border: 1.5px solid var(--line); border-radius: 999px; padding: 5px 12px 5px 5px; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--text-3); cursor: pointer; min-width: 112px; }
+.toggle span { width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; transition: background 0.2s; flex-shrink: 0; }
+.toggle span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--white); box-shadow: 0 1px 3px rgba(0,0,0,0.2); transition: transform 0.2s; }
+.toggle.on { border-color: var(--pink-d); color: var(--pink-d); background: var(--pink-l); }
+.toggle.on span { background: var(--pink-d); }
+.toggle.on span::after { transform: translateX(14px); }
