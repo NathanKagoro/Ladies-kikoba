@@ -531,3 +531,5 @@ details.stmt-row[open] summary .meta::after { content: ""; }
 .toggle.on { border-color: var(--pink-d); color: var(--pink-d); background: var(--pink-l); }
 .toggle.on span { background: var(--pink-d); }
 .toggle.on span::after { transform: translateX(14px); }
+.toggle { white-space: nowrap; min-width: 0; width: 122px; justify-content: flex-start; padding: 5px 10px 5px 5px; font-size: 12px; line-height: 1; }
+.toggle:not(.on) { color: var(--blue-d); }
