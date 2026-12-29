@@ -1597,9 +1597,31 @@
         <div class="end">${r.left >= 1 ? `<span class="bad-t">${money(r.left)}</span><small>left</small>` : `<span class="pill ok">Settled</span>`}</div>
         <button class="icon-btn sm" data-act="delOwed" data-id="${r.o.id}" aria-label="Remove">×</button></div>`).join("")}</div>`
         : empty("Add each person's share of the cost that is still to pay.", "check")}
+      ${quoteSection(ev, owedIds)}
       <div class="section-title"><h2>Costs</h2></div>
       ${x.costs.length ? `<div class="list">${x.costs.sort((a, b) => b.date.localeCompare(a.date)).map(txnRow).join("")}</div>` : empty("No costs recorded in the app.", "doc")}
       ${Object.keys(byMember).length ? `<div class="section-title"><h2>Member payments</h2></div><div class="list">${Object.entries(byMember).sort((a, b) => b[1] - a[1]).map(([mid, amt]) => `<div class="row"><div class="avatar">${esc(initials(mname(mid)))}</div><div class="main"><div class="title">${esc(mname(mid))}</div><div class="meta">${x.pays.filter((p) => p.memberId === mid).map((p) => fdate(p.date)).join(", ")}</div></div><div class="end">${money(amt)}</div><button class="icon-btn sm" data-act="delEventPay" data-id="${x.pays.filter((p) => p.memberId === mid).slice(-1)[0].id}" aria-label="Delete latest">×</button></div>`).join("")}</div>` : ""}`;
+  }
+  // What each member would pay if she goes. Not counted as money expected until she pays or is marked as going.
+  function quoteSection(ev, owedIds) {
+    const q = Object.entries(ev.quotes || {}).filter(([mid]) => !owedIds.has(mid)).sort((a, b) => mname(a[0]).localeCompare(mname(b[0])));
+    const tot = q.reduce((a, [, v]) => a + v, 0);
+    return `<div class="section-title"><h2>If they go</h2><a href="#" data-act="addQuote" data-id="${ev.id}">Add</a></div>
+      ${q.length ? `<div class="card quote-card"><div class="kv"><span>${q.length} not going yet</span><b>${money(tot)}</b></div><p class="muted small nomargin">Their cost if they go. Not counted as money expected until they pay.</p></div>
+      <div class="list">${q.map(([mid, v]) => `<div class="row"><div class="avatar">${esc(initials(mname(mid)))}</div><div class="main"><div class="title">${esc(mname(mid))}</div><div class="meta">${money(v)} if she goes</div></div><button class="btn soft small" data-act="quoteGoing" data-id="${ev.id}" data-ym="${mid}">Going</button><button class="icon-btn sm" data-act="delQuote" data-id="${ev.id}" data-ym="${mid}" aria-label="Remove">×</button></div>`).join("")}</div>`
+        : empty("Add what each member would pay if she joins.", "cal")}`;
+  }
+  function quoteForm(eventId) {
+    const ev = S.events.find((e) => e.id === eventId);
+    openSheet("Cost if she goes", `<p class="muted small nomargin" style="margin-bottom:14px">Her share of the trip if she joins. It only counts as money to collect once she pays or is marked as going.</p>
+      <div class="field"><label>Member</label><select name="memberId">${memberOptions()}</select></div>
+      <div class="field"><label>Her cost</label><input type="number" name="amount" required></div>`,
+    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; ev.quotes = ev.quotes || {}; ev.quotes[f.get("memberId")] = a; save(); toast("Saved"); render(); });
+  }
+  function quoteToOwed(ev, mid) {
+    const a = ev.quotes && ev.quotes[mid]; if (!a) return;
+    if (!S.eventOwed.some((o) => o.eventId === ev.id && o.memberId === mid)) S.eventOwed.push({ id: uid(), eventId: ev.id, memberId: mid, amount: a, from: "" });
+    delete ev.quotes[mid];
   }
   function owedForm(eventId) {
     openSheet("Balance to pay", `<p class="muted small nomargin" style="margin-bottom:14px">Her share of the trip cost that is still to pay. It stays on this trip, not on her profile.</p>
@@ -1622,7 +1644,7 @@
     openSheet(owing.length ? "Trip payment" : "Member payment", `<div class="field"><label>Member</label><select name="memberId">${opts}</select></div>
       <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" required></div><div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>
       <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note"></div>`,
-    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.eventPays.push({ id: uid(), eventId, memberId: f.get("memberId"), amount: a, date: f.get("date") || today(), note: String(f.get("note") || "").trim() }); save(); toast("Saved"); render(); });
+    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.eventPays.push({ id: uid(), eventId, memberId: f.get("memberId"), amount: a, date: f.get("date") || today(), note: String(f.get("note") || "").trim() }); quoteToOwed(S.events.find((e) => e.id === eventId) || {}, f.get("memberId")); save(); toast("Saved"); render(); });
   }
 
   /* ================= Profit share ================= */
@@ -1858,7 +1880,9 @@
       pay: () => paymentForm(id, el.dataset.ym), applyFines: () => applyFines(id),
       addTxn: () => txnForm(id), loadRecords: () => recordsForm(),
       addEvent: () => eventForm(), editEvent: () => eventForm(S.events.find((e) => e.id === id)),
-      addEventPay: () => eventPayForm(id), addOwed: () => owedForm(id),
+      addEventPay: () => eventPayForm(id), addOwed: () => owedForm(id), addQuote: () => quoteForm(id),
+      quoteGoing: () => { const ev = S.events.find((e) => e.id === id); quoteToOwed(ev, el.dataset.ym); save(); toast("Added to balances to pay"); render(); },
+      delQuote: () => { const ev = S.events.find((e) => e.id === id); if (ev && ev.quotes && confirm("Remove her cost?")) { delete ev.quotes[el.dataset.ym]; save(); render(); } },
       delOwed: () => { if (confirm("Remove this balance?")) { S.eventOwed = S.eventOwed.filter((o) => o.id !== id); save(); render(); } },
       delEventPay: () => { if (confirm("Delete this payment?")) { S.eventPays = S.eventPays.filter((x) => x.id !== id); save(); render(); } },
       recordProfit: () => recordProfit(),

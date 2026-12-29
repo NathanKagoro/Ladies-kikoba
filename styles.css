@@ -523,3 +523,4 @@ details.stmt-row[open] summary .meta::after { content: ""; }
 .parts { padding: 0 14px 12px; display: grid; gap: 6px; }
 .parts div { display: flex; justify-content: space-between; font-size: 13px; background: var(--blue-l); border-radius: 8px; padding: 6px 10px; color: var(--blue-d); }
 .report td.wrap { white-space: normal; }
+.quote-card { background: var(--blue-l) !important; margin-bottom: 10px; } .quote-card .kv span, .quote-card .kv b { color: var(--blue-d); }
