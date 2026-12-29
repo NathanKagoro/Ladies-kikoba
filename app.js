@@ -58,6 +58,22 @@
     const b = blank();
     const n = Object.assign(b, d || {}, { settings: Object.assign(b.settings, (d && d.settings) || {}) });
     ["members", "months", "loans", "repayments", "fines", "payouts", "txns", "events", "eventPays", "eventOwed", "profits"].forEach((k) => { if (!Array.isArray(n[k])) n[k] = []; });
+    // Older copies dated loan repayments at the month end; date each one the day it was received instead
+    const nn = (v) => Number(v) || 0;
+    for (const mt of n.months) for (const mid in mt.entries) {
+      const e = mt.entries[mid]; if (!e || !Array.isArray(e.pays) || !e.pays.length) continue;
+      const loanOf = (r) => n.loans.find((l) => l.id === r.loanId) || {};
+      const reps = n.repayments.filter((r) => r.monthId === mt.id && loanOf(r).memberId === mid);
+      if (!reps.length || !reps.some((r) => r.date === mt.date) || !e.pays.some((p) => p.date && p.date !== mt.date)) continue;
+      const nr = reps.find((r) => loanOf(r).type !== "emergency"), er = reps.find((r) => loanOf(r).type === "emergency");
+      const sum = (f, k) => reps.filter(f).reduce((a, r) => a + r.amount, 0), ps = (k) => e.pays.reduce((a, p) => a + nn(p[k]), 0);
+      if (Math.abs(sum((r) => loanOf(r).type !== "emergency") - ps("repay")) > 1 || Math.abs(sum((r) => loanOf(r).type === "emergency") - ps("erepay")) > 1) continue;
+      n.repayments = n.repayments.filter((r) => !reps.includes(r));
+      e.pays.forEach((p, i) => {
+        if (nr && nn(p.repay) > 0) n.repayments.push({ id: nr.id + (i ? "-" + i : ""), loanId: nr.loanId, date: p.date || mt.date, amount: nn(p.repay), monthId: mt.id });
+        if (er && nn(p.erepay) > 0) n.repayments.push({ id: er.id + (i ? "-" + i : ""), loanId: er.loanId, date: p.date || mt.date, amount: nn(p.erepay), monthId: mt.id });
+      });
+    }
     // Older copies kept "cost if she goes" on the trip; now every trip member is one entry with a going switch
     for (const ev of n.events) if (ev.quotes) {
       for (const [mid, a] of Object.entries(ev.quotes)) if (!n.eventOwed.some((o) => o.eventId === ev.id && o.memberId === mid)) n.eventOwed.push({ id: mid.slice(0, 6) + ev.id.slice(0, 6), eventId: ev.id, memberId: mid, amount: a, from: "", going: false });
@@ -148,16 +164,26 @@
     if (l.type === "emergency") return ref > addMonths(l.origDate || l.date, l.months) ? "overdue" : "active";
     // A month's instalment only counts as missed once that month is over (December is due by 31 December)
     const ended = ref === monthEnd(ref.slice(0, 7)) ? ref : monthEnd(prevMonth(ref.slice(0, 7)));
-    return loanShortfall(l, [ended, S.settings.openingDate].sort().pop()) > l.instalment * 0.05 ? "behind" : "active";
+    // Behind = an instalment for a month that has ended is still unpaid today
+    return loanShortfall(l, [ended, S.settings.openingDate].sort().pop(), ref) > l.instalment * 0.05 ? "behind" : "active";
   }
   // Instalments due but not paid by a date: anything overdue when tracking started,
   // plus one instalment for each recorded month since, less what has been paid.
-  function loanShortfall(l, upto) {
+  // First month an instalment is due: a loan taken on the 1st to the 10th pays that same month, otherwise from the next month
+  function firstDueYm(l) {
+    if (l.opening) return nextMonth(S.settings.openingDate.slice(0, 7));
+    const d = l.date; return Number(d.slice(8, 10)) <= 10 ? d.slice(0, 7) : nextMonth(d.slice(0, 7));
+  }
+  // Instalments due for every month that has ended by `upto`, less what was paid by `paidBy` (defaults to the same date)
+  function loanShortfall(l, upto, paidBy) {
     if (l.closed || l.type === "emergency") return 0;
-    const start = l.opening ? S.settings.openingDate : l.date;
-    const due = num(l.arrears) + Math.max(0, monthsBetween(start, upto)) * l.instalment;
-    const paid = S.repayments.filter((r) => r.loanId === l.id && r.date > start && r.date <= upto).reduce((a, r) => a + r.amount, 0);
-    const bal = ledger(l, upto).balance;
+    paidBy = paidBy || upto;
+    const start = l.opening ? S.settings.openingDate : dayBefore(l.date);
+    const lastEnded = upto === monthEnd(upto.slice(0, 7)) ? upto.slice(0, 7) : prevMonth(upto.slice(0, 7));
+    const n = Math.max(0, monthsBetween(firstDueYm(l) + "-01", lastEnded + "-01") + 1);
+    const due = num(l.arrears) + n * l.instalment;
+    const paid = S.repayments.filter((r) => r.loanId === l.id && r.date > start && r.date <= paidBy).reduce((a, r) => a + r.amount, 0);
+    const bal = ledger(l, paidBy).balance;
     return Math.max(0, Math.min(due - paid, bal * (1 + l.rate / 1200)));
   }
   const liveLoans = (mid, upto = "9999-12-31") => S.loans.filter((l) => l.memberId === mid && !l.closed && l.date <= upto && (l.type === "emergency" ? ledger(l, upto).owed : ledger(l, upto).balance) >= 1);
@@ -695,7 +721,7 @@
     const prevEnd = monthEnd(prevMonth(mt.month));
     const due = (type) => {
       // Due if the loan existed before this month started and still had something to pay then
-      const l = S.loans.filter((x) => x.memberId === mid && x.type === type && !x.closed && x.date <= prevEnd)
+      const l = S.loans.filter((x) => x.memberId === mid && x.type === type && !x.closed && (type === "emergency" ? x.date <= prevEnd : x.date <= mt.date && firstDueYm(x) <= mt.month))
         .find((x) => { const L = ledger(x, prevEnd); return (type === "emergency" ? L.owed : L.balance) >= 1; });
       if (!l) return null;
       const before = ledger(l, prevEnd);
@@ -725,7 +751,7 @@
       const e = (S.months.find((x) => x.month === k) || { entries: {} }).entries[mid];
       if (!(e && num(e.shares) > 0)) { const n = late(k); out.push({ key: "hisa:" + k, label: `Hisa for ${monthLabel(k)} not paid (month ${n})`, amount: s.missFine * n }); }
     }
-    for (const l of S.loans.filter((x) => x.memberId === mid && !x.closed && x.date <= monthEnd(prevMonth(M)))) {
+    for (const l of S.loans.filter((x) => x.memberId === mid && !x.closed && (x.type === "emergency" ? x.date <= monthEnd(prevMonth(M)) : x.date <= endM && firstDueYm(x) <= M))) {
       if (l.type === "emergency") {
         const dl = addMonths(l.origDate || l.date, l.months), bal = ledger(l, endM).balance, n = monthsBetween(dl.slice(0, 7) + "-01", M + "-01");
         if (n >= 1 && bal >= 1) out.push({ key: "emerg:" + l.id, label: `Emergency loan ${fmt(bal)} overdue since ${fdate(dl)} (month ${n})`, amount: Math.round(pct * n * bal * 100) / 100 });
@@ -733,7 +759,7 @@
       }
       // Instalments due so far, oldest first; what is still unpaid sits in the newest ones
       const dues = (l.arrearsItems || (num(l.arrears) ? [{ ym: l.date.slice(0, 7), amount: num(l.arrears) }] : [])).map((x) => ({ ...x }));
-      for (let k = l.opening ? first : nextMonth(l.date.slice(0, 7)); k <= M; k = nextMonth(k)) dues.push({ ym: k, amount: l.instalment });
+      for (let k = firstDueYm(l); k <= M; k = nextMonth(k)) dues.push({ ym: k, amount: l.instalment });
       let short = loanShortfall(l, endM);
       for (let i = dues.length - 1; i >= 0 && short >= 1; i--) { const r = Math.min(dues[i].amount, short); short -= r; dues[i].left = r; }
       for (const d of dues) if (d.left >= 1) { const n = late(d.ym); out.push({ key: "loan:" + l.id + ":" + d.ym, label: `${monthLabel(d.ym)} loan instalment, ${fmt(d.left)} unpaid (month ${n})`, amount: Math.round(pct * n * d.left * 100) / 100 }); }
@@ -813,8 +839,11 @@
     const sum = (k) => e.pays.reduce((a, p) => a + num(p[k]), 0);
     e.shares = sum("shares"); e.jamii = sum("jamii"); e.repay = nId ? sum("repay") : 0; e.erepay = eId ? sum("erepay") : 0;
     S.repayments = S.repayments.filter((r) => !mine(r));
-    if (e.repay > 0) S.repayments.push({ id: uid(), loanId: nId, date: mt.date, amount: e.repay, monthId: mt.id });
-    if (e.erepay > 0) S.repayments.push({ id: uid(), loanId: eId, date: mt.date, amount: e.erepay, monthId: mt.id });
+    // One repayment per payment, dated the day the money came in
+    for (const p of e.pays) {
+      if (nId && num(p.repay) > 0) S.repayments.push({ id: uid(), loanId: nId, date: p.date || mt.date, amount: num(p.repay), monthId: mt.id });
+      if (eId && num(p.erepay) > 0) S.repayments.push({ id: uid(), loanId: eId, date: p.date || mt.date, amount: num(p.erepay), monthId: mt.id });
+    }
     if (mt.closed) { e.fine = finesFor(mid, mt); syncMonthFines(mt); }
     if (!e.pays.length && !e.shares && !e.jamii && !e.repay && !e.erepay && !num(e.fine)) delete mt.entries[mid];
   }
@@ -875,8 +904,9 @@
       const e = mt.entries[id] || (mt.entries[id] = { shares: 0, jamii: 0, repay: 0, erepay: 0, fine: 0 });
       const d = monthDue(id, mt);
       e.shares += sh; e.jamii += jm;
-      if (rp && d.normal) { e.repay += rp; S.repayments.push({ id: uid(), loanId: d.normal.loan.id, date: mt.date, amount: rp, monthId: mt.id }); }
-      if (er && d.emerg) { e.erepay += er; S.repayments.push({ id: uid(), loanId: d.emerg.loan.id, date: mt.date, amount: er, monthId: mt.id }); }
+      const got = f.get("date") || today();
+      if (rp && d.normal) { e.repay += rp; S.repayments.push({ id: uid(), loanId: d.normal.loan.id, date: got, amount: rp, monthId: mt.id }); }
+      if (er && d.emerg) { e.erepay += er; S.repayments.push({ id: uid(), loanId: d.emerg.loan.id, date: got, amount: er, monthId: mt.id }); }
       (e.pays || (e.pays = [])).push({ date: f.get("date") || today(), note: String(f.get("note") || "").trim(), shares: sh, jamii: jm, repay: rp, erepay: er });
       if (f.get("clearFines")) S.fines.forEach((fi) => { if (fi.memberId === id && !fi.paid) { fi.paid = true; fi.paidDate = f.get("date") || today(); fi.paidMonth = mt.id; } });
       if (mt.closed) { e.fine = finesFor(id, mt); syncMonthFines(mt); }
@@ -1571,7 +1601,7 @@
   /* ---------- Loan amortisation schedule (like the schedule workbook) ---------- */
   function scheduleRows(l, upto) {
     // The planned schedule from the original loan, with payments made beside each month
-    const orig = l.origAmount || l.amount, start = (l.origDate || l.date).slice(0, 7) + "-01", r = l.rate / 1200;
+    const orig = l.origAmount || l.amount, start = (l.opening || l.type === "emergency" ? (l.origDate || l.date).slice(0, 7) : firstDueYm(l)) + "-01", r = l.rate / 1200;
     const p = l.type === "emergency" ? (orig * (1 + l.rate / 100)) / l.months : pmt(orig, l.rate, l.months);
     const paidBy = {};
     for (const h of l.history || []) { const k = h.d.slice(0, 7); const o = paidBy[k] || (paidBy[k] = { pi: 0, p: 0, i: 0 }); o.pi += h.pi; o.p += h.p; o.i += h.i; }
