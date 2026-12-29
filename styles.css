@@ -548,3 +548,4 @@ body.ro a[href="#/settings"], body.ro a[href^="#/monthall"] { display: none !imp
 .checks.col .chip { justify-content: flex-start; }
 #ptl .kv { align-items: center; gap: 10px; }
 input.mini { width: 130px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); font: inherit; text-align: right; }
+[hidden] { display: none !important; }

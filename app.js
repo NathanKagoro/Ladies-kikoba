@@ -1354,13 +1354,15 @@
       <div class="grid2"><div class="field"><label>Original amount</label><input type="number" name="orig" required></div>
       <div class="field"><label>Date taken</label><input type="date" name="origDate" required></div></div>
       <div class="grid2"><div class="field"><label id="ebl">Principal balance</label><input type="number" name="balance" required></div>
-      <div class="field"><label>Monthly instalment</label><input type="number" name="inst" required></div></div>
+      <div class="field" id="einst"><label>Monthly instalment</label><input type="number" name="inst" required></div></div>
       <div class="grid2"><div class="field"><label>Term (months)</label><input type="number" name="months" value="${s.loanMonths}"></div>
-      <div class="field"><label>Interest %</label><input type="number" name="rate" value="${s.loanRate}" step="0.5"></div></div>
+      <div class="field"><label id="erl">Interest % a year (reducing)</label><input type="number" name="rate" value="${s.loanRate}" step="0.5"></div></div>
+      <div class="note" id="enote" hidden>Emergency loans: ${s.emergRate}% flat on the amount borrowed, repaid in any amounts within ${s.emergMonths} months.</div>
       <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note"></div>`,
     (f) => {
       const type = f.get("type"), emerg = type === "emergency";
       const rate = num(f.get("rate")), orig = num(f.get("orig")), bal = num(f.get("balance"));
+      if (emerg && !num(f.get("inst"))) f.set("inst", Math.round((orig * (1 + rate / 100)) / Math.max(1, num(f.get("months")))));
       // Emergency balances are entered as the amount still owed; store as the equivalent principal
       const amount = emerg ? bal / (1 + rate / 100) : bal;
       S.loans.push({ id: uid(), memberId: f.get("memberId"), type, opening: true, amount, origAmount: orig, origDate: f.get("origDate"), date: s.openingDate, months: num(f.get("months")), rate, instalment: num(f.get("inst")), note: String(f.get("note") || "").trim() });
@@ -1369,8 +1371,10 @@
     document.getElementById("et").onclick = (e) => {
       const b = e.target.closest("[data-t]"); if (!b) return; const t = b.dataset.t; document.getElementById("etype").value = t;
       document.getElementById("et").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-      const f = document.querySelector(".sheet"); f.months.value = t === "emergency" ? s.emergMonths : s.loanMonths; f.rate.value = t === "emergency" ? s.emergRate : s.loanRate;
-      document.getElementById("ebl").textContent = t === "emergency" ? "Still owed" : "Principal balance";
+      const f = document.querySelector(".sheet"), em = t === "emergency"; f.months.value = em ? s.emergMonths : s.loanMonths; f.rate.value = em ? s.emergRate : s.loanRate;
+      document.getElementById("ebl").textContent = em ? "Still owed (with interest)" : "Principal balance";
+      document.getElementById("erl").textContent = em ? "Interest % (flat, once)" : "Interest % a year (reducing)";
+      document.getElementById("einst").hidden = em; f.inst.required = !em; document.getElementById("enote").hidden = !em;
     };
   }
   function pastLoanForm(memberId) {
