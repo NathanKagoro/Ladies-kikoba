@@ -539,3 +539,12 @@ body.ro a[href="#/settings"], body.ro a[href^="#/monthall"] { display: none !imp
 .my-card { background: var(--blue-d) !important; }
 .my-card .eyebrow { color: var(--blue-l); }
 .row.waived .title { text-decoration: line-through; opacity: 0.6; } .row.waived .end { opacity: 0.6; }
+.big-input { font-size: 20px !important; font-weight: 800; color: var(--blue-d); }
+.split-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 10px; color: var(--blue-d); }
+.alloc { border-radius: 12px; padding: 10px 12px; font-size: 13.5px; margin: 4px 0 14px; background: var(--blue-l); color: var(--blue-d); }
+.alloc.off { background: var(--pink-l); color: var(--pink-d); }
+.alloc.ok::before { content: "✓ "; font-weight: 800; }
+.checks.col { display: grid; gap: 6px; }
+.checks.col .chip { justify-content: flex-start; }
+#ptl .kv { align-items: center; gap: 10px; }
+input.mini { width: 130px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); font: inherit; text-align: right; }
