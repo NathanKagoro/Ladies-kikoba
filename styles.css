@@ -481,3 +481,4 @@ input[type=month] { width: 100%; padding: 12px 14px; border-radius: 12px; border
 input[type=month]:focus { border-color: var(--pink-d); box-shadow: 0 0 0 4px var(--pink-l); }
 .row .figs { gap: 8px; font-size: 11.5px; flex-wrap: nowrap; white-space: nowrap; }
 .sheet .grid2 { align-items: start; }
+.hero-top .gname a { color: var(--white); text-decoration: none; }

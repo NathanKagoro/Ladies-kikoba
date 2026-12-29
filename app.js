@@ -142,11 +142,17 @@
     if (l.type === "emergency") return ref > addMonths(l.origDate || l.date, l.months) ? "overdue" : "active";
     // Only months that have been recorded count as due
     const lastRec = S.months.map((m) => m.date).filter((d) => d <= ref).sort().pop() || S.settings.openingDate;
-    // Behind if paid less than the instalments that have fallen due since tracking started
+    return loanShortfall(l, lastRec) > l.instalment * 0.05 ? "behind" : "active";
+  }
+  // Instalments due but not paid by a date: anything overdue when tracking started,
+  // plus one instalment for each recorded month since, less what has been paid.
+  function loanShortfall(l, upto) {
+    if (l.closed || l.type === "emergency") return 0;
     const start = l.opening ? S.settings.openingDate : l.date;
-    const due = Math.max(0, monthsBetween(start, lastRec)) * l.instalment;
-    const paidSince = S.repayments.filter((r) => r.loanId === l.id && r.date <= lastRec && r.date > start).reduce((a, r) => a + r.amount, 0);
-    return paidSince + 1 < due - l.instalment * 0.05 ? "behind" : "active";
+    const due = num(l.arrears) + Math.max(0, monthsBetween(start, upto)) * l.instalment;
+    const paid = S.repayments.filter((r) => r.loanId === l.id && r.date > start && r.date <= upto).reduce((a, r) => a + r.amount, 0);
+    const bal = ledger(l, upto).balance;
+    return Math.max(0, Math.min(due - paid, bal * (1 + l.rate / 1200)));
   }
   const liveLoans = (mid, upto = "9999-12-31") => S.loans.filter((l) => l.memberId === mid && !l.closed && l.date <= upto && (l.type === "emergency" ? ledger(l, upto).owed : ledger(l, upto).balance) >= 1);
   const normalLoan = (mid) => liveLoans(mid).filter((l) => l.type !== "emergency").sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -624,7 +630,7 @@
         .find((x) => { const L = ledger(x, prevEnd); return (type === "emergency" ? L.owed : L.balance) >= 1; });
       if (!l) return null;
       const before = ledger(l, prevEnd);
-      const amount = type === "emergency" ? Math.min(l.instalment, before.owed) : Math.min(l.instalment, before.balance * (1 + l.rate / 1200));
+      const amount = type === "emergency" ? Math.min(before.owed, Math.max(l.instalment, l.instalment * Math.min(l.months, Math.max(1, monthsBetween(l.origDate || l.date, mt.date))) - before.paid)) : Math.min(l.instalment + loanShortfall(l, prevEnd), before.balance * (1 + l.rate / 1200));
       const paid = own.filter((r) => r.loanId === l.id).reduce((a, r) => a + r.amount, 0);
       return { loan: l, amount, paid };
     };
@@ -767,14 +773,15 @@
       const before = (l) => { const L = ledger(l); const back = own.filter((r) => r.loanId === l.id).reduce((a, r) => a + r.amount, 0); return { L, back }; };
       const nl = S.loans.filter((l) => l.memberId === m.id && l.type !== "emergency" && !l.closed && l.date <= draft.date).find((l) => { const b = before(l); return b.L.balance + b.back >= 1; });
       const el = S.loans.filter((l) => l.memberId === m.id && l.type === "emergency" && !l.closed && l.date <= draft.date).find((l) => { const b = before(l); return b.L.owed + b.back >= 1; });
+      const md = monthDue(m.id, existing || { id: "_", month: draft.month, date: draft.date, entries: {} });
       draft.loans[m.id] = {
-        normal: nl ? { id: nl.id, due: Math.min(nl.instalment, ledger(nl).balance * (1 + nl.rate / 1200) + before(nl).back), bal: ledger(nl).balance } : null,
-        emerg: el ? { id: el.id, due: Math.min(el.instalment, ledger(el).owed + before(el).back), bal: ledger(el).owed } : null
+        normal: md.normal ? { id: md.normal.loan.id, due: md.normal.amount, bal: ledger(md.normal.loan).balance } : null,
+        emerg: md.emerg ? { id: md.emerg.loan.id, due: md.emerg.amount, bal: ledger(md.emerg.loan).owed } : null
       };
       if (!draft.entries[m.id]) {
         const prev = lastMt && lastMt.entries[m.id];
         draft.entries[m.id] = { shares: prev ? num(prev.shares) || S.settings.minShare : S.settings.minShare, jamii: S.settings.jamiiFee,
-          repay: nl ? Math.round(draft.loans[m.id].normal.due) : 0, erepay: el ? Math.round(draft.loans[m.id].emerg.due) : 0, fine: 0 };
+          repay: draft.loans[m.id].normal ? Math.round(draft.loans[m.id].normal.due) : 0, erepay: draft.loans[m.id].emerg ? Math.round(draft.loans[m.id].emerg.due) : 0, fine: 0 };
       } else draft.fineTouched[m.id] = true;
       const e = draft.entries[m.id];
       if (!draft.fineTouched[m.id]) e.fine = suggestedFine(m.id);
@@ -910,6 +917,7 @@
         <div class="kv"><span>Interest</span><b>${l.type === "emergency" ? l.rate + "% flat" : l.rate + "% a year, reducing"}</b></div>
         <div class="kv"><span>Term</span><b>${l.months} months</b></div>
         ${!l.closed && l.type !== "emergency" ? `<div class="kv"><span>Still to pay with interest</span><b>${money(L.owed)}</b></div>` : ""}
+        ${!l.closed && l.type !== "emergency" && (() => { const ref = [monthEnd(prevMonth(today().slice(0, 7))), S.settings.openingDate].sort().pop(); const od = loanShortfall(l, ref); return od >= 1 ? `<div class="kv"><span>Overdue by ${fdate(ref)}</span><b class="bad-t">${money(od)}</b></div>` : ""; })()}
         ${l.type === "emergency" && !l.closed ? `<div class="kv"><span>Due by</span><b>${fdate(addMonths(l.origDate || l.date, l.months))}</b></div>` : ""}
         ${l.offset ? `<div class="kv"><span>Cleared her earlier loan</span><b>${money(l.offset)}</b></div><div class="kv"><span>Cash paid out</span><b>${money(l.amount - l.offset)}</b></div>` : ""}
         ${l.note ? `<div class="kv"><span>Note</span><b>${esc(l.note)}</b></div>` : ""}
