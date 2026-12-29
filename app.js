@@ -1604,12 +1604,20 @@
   }
   // What each member would pay if she goes. Not counted as money expected until she pays or is marked as going.
   function quoteSection(ev, owedIds) {
-    const q = Object.entries(ev.quotes || {}).filter(([mid]) => !owedIds.has(mid)).sort((a, b) => mname(a[0]).localeCompare(mname(b[0])));
-    const tot = q.reduce((a, [, v]) => a + v, 0);
-    return `<div class="section-title"><h2>If they go</h2><a href="#" data-act="addQuote" data-id="${ev.id}">Add</a></div>
-      ${q.length ? `<div class="card quote-card"><div class="kv"><span>${q.length} not going yet</span><b>${money(tot)}</b></div><p class="muted small nomargin">Their cost if they go. Not counted as money expected until they pay.</p></div>
-      <div class="list">${q.map(([mid, v]) => `<div class="row"><div class="avatar">${esc(initials(mname(mid)))}</div><div class="main"><div class="title">${esc(mname(mid))}</div><div class="meta">${money(v)} if she goes</div></div><button class="btn soft small" data-act="quoteGoing" data-id="${ev.id}" data-ym="${mid}">Going</button><button class="icon-btn sm" data-act="delQuote" data-id="${ev.id}" data-ym="${mid}" aria-label="Remove">×</button></div>`).join("")}</div>`
-        : empty("Add what each member would pay if she joins.", "cal")}`;
+    // Every member's cost for this trip if she goes: those already going (balances to pay) and those who may still join
+    const owed = S.eventOwed.filter((o) => o.eventId === ev.id);
+    const rows = owed.map((o) => ({ mid: o.memberId, v: o.amount, going: true }))
+      .concat(Object.entries(ev.quotes || {}).filter(([mid]) => !owedIds.has(mid)).map(([mid, v]) => ({ mid, v, going: false })))
+      .sort((a, b) => b.going - a.going || mname(a.mid).localeCompare(mname(b.mid)));
+    if (!rows.length) return `<div class="section-title"><h2>Cost per member</h2><a href="#" data-act="addQuote" data-id="${ev.id}">Add</a></div>${empty("Add what each member would pay if she goes.", "cal")}`;
+    const all = rows.reduce((a, r) => a + r.v, 0), going = rows.filter((r) => r.going), maybe = rows.filter((r) => !r.going);
+    return `<div class="section-title"><h2>Cost per member</h2><a href="#" data-act="addQuote" data-id="${ev.id}">Add</a></div>
+      <div class="card quote-card"><div class="kv"><span>If all ${rows.length} members go</span><b>${money(all)}</b></div>
+        <div class="kv"><span>${going.length} going</span><b>${money(going.reduce((a, r) => a + r.v, 0))}</b></div>
+        <div class="kv"><span>${maybe.length} not confirmed</span><b>${money(maybe.reduce((a, r) => a + r.v, 0))}</b></div>
+        <p class="muted small nomargin">Only members who are going count as money expected. The rest is what the trip would cost them if they go.</p></div>
+      <div class="list">${rows.map((r) => `<div class="row"><div class="avatar">${esc(initials(mname(r.mid)))}</div><div class="main"><div class="title">${esc(mname(r.mid))}</div><div class="meta">${money(r.v)}${r.going ? "" : " if she goes"}</div></div>
+        ${r.going ? `<span class="pill ok">Going</span>` : `<button class="btn soft small" data-act="quoteGoing" data-id="${ev.id}" data-ym="${r.mid}">Mark going</button><button class="icon-btn sm" data-act="delQuote" data-id="${ev.id}" data-ym="${r.mid}" aria-label="Remove">×</button>`}</div>`).join("")}</div>`;
   }
   function quoteForm(eventId) {
     const ev = S.events.find((e) => e.id === eventId);
