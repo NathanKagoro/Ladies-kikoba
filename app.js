@@ -115,8 +115,9 @@
     const reps = S.repayments.filter((r) => r.loanId === l.id && r.date <= upto).sort((a, b) => a.date.localeCompare(b.date));
     const rows = []; let interest = 0, paid = 0;
     if (l.type === "emergency") {
-      const total = l.amount * (1 + l.rate / 100); const share = (l.rate / 100) / (1 + l.rate / 100);
-      for (const r of reps) { const i = r.amount * share; interest += i; paid += r.amount; rows.push({ r, interest: i, principal: r.amount - i, balance: Math.max(0, total - paid) }); }
+      // Interest is paid first, then the rest goes to the amount borrowed
+      const total = l.amount * (1 + l.rate / 100), intDue = l.amount * l.rate / 100;
+      for (const r of reps) { const i = Math.min(r.amount, Math.max(0, intDue - interest)); interest += i; paid += r.amount; rows.push({ r, interest: i, principal: r.amount - i, balance: Math.max(0, total - paid) }); }
       const owed = Math.max(0, total - paid);
       return { balance: Math.max(0, l.amount - (paid - interest)), owed, interest, paid, rows };
     }
@@ -145,9 +146,9 @@
     if ((l.type === "emergency" ? L.owed : L.balance) < 1) return "cleared";
     const ref = upto === "9999-12-31" ? today() : upto;
     if (l.type === "emergency") return ref > addMonths(l.origDate || l.date, l.months) ? "overdue" : "active";
-    // Only months that have been recorded count as due
-    const lastRec = S.months.map((m) => m.date).filter((d) => d <= ref).sort().pop() || S.settings.openingDate;
-    return loanShortfall(l, lastRec) > l.instalment * 0.05 ? "behind" : "active";
+    // A month's instalment only counts as missed once that month is over (December is due by 31 December)
+    const ended = ref === monthEnd(ref.slice(0, 7)) ? ref : monthEnd(prevMonth(ref.slice(0, 7)));
+    return loanShortfall(l, [ended, S.settings.openingDate].sort().pop()) > l.instalment * 0.05 ? "behind" : "active";
   }
   // Instalments due but not paid by a date: anything overdue when tracking started,
   // plus one instalment for each recorded month since, less what has been paid.
@@ -233,14 +234,47 @@
     return data.user;
   }
   function keepLocal(state) { const pin = S.settings.pin; const n = normalise(state); n.settings.pin = pin; return n; }
+  // The last copy agreed with the server, so changes made on two devices at once can be combined instead of lost
+  const BASE_KEY = "kikoba.base";
+  const setBase = (st) => { try { localStorage.setItem(BASE_KEY, JSON.stringify(st)); } catch (e) {} };
+  const getBase = () => { try { return JSON.parse(localStorage.getItem(BASE_KEY)); } catch (e) { return null; } };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const plain = (x) => x && typeof x === "object" && !Array.isArray(x);
+  function merge3(base, mine, theirs) {
+    if (same(mine, base)) return theirs;
+    if (same(theirs, base) || theirs === undefined) return mine;
+    if (plain(mine) && plain(theirs)) {
+      const b = plain(base) ? base : {}, out = {};
+      for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+        const inM = k in mine, inT = k in theirs, inB = k in b;
+        if (inM && inT) out[k] = merge3(b[k], mine[k], theirs[k]);
+        else if (inM) { if (!inB || !same(mine[k], b[k])) out[k] = mine[k]; } // they deleted it unless I changed it
+        else if (inT) { if (!inB || !same(theirs[k], b[k])) out[k] = theirs[k]; }
+      }
+      return out;
+    }
+    const byId = (arr) => Array.isArray(arr) && arr.every((x) => plain(x) && x.id);
+    if (byId(mine) && byId(theirs) && (base === undefined || byId(base) || (Array.isArray(base) && !base.length))) {
+      const B = new Map((base || []).map((x) => [x.id, x])), M = new Map(mine.map((x) => [x.id, x])), T = new Map(theirs.map((x) => [x.id, x]));
+      const out = [];
+      for (const x of theirs) {
+        if (M.has(x.id)) out.push(merge3(B.get(x.id), M.get(x.id), x));
+        else if (!B.has(x.id) || !same(x, B.get(x.id))) out.push(x); // I deleted it: keep only if they changed it
+      }
+      for (const x of mine) if (!T.has(x.id) && (!B.has(x.id) ? true : !same(x, B.get(x.id)))) out.push(x);
+      return out;
+    }
+    return mine;
+  }
   async function pullGroup() {
     const { data, error } = await sb.from("groups").select("state,version").eq("id", C.groupId).single();
     if (error) throw error;
-    S = keepLocal(data.state); C.version = data.version; C.dirty = false; saveC(); save(true);
+    S = keepLocal(data.state); C.version = data.version; C.dirty = false; saveC(); save(true); setBase(data.state);
+    pullClaims().then(() => { if (CLAIMS.length) render(); });
   }
   async function pullStatement() {
     const { data, error } = await sb.from("statements").select("data").eq("group_id", C.groupId).eq("phone", C.phone).maybeSingle();
-    if (error) throw error; C.statement = data ? data.data : null; saveC();
+    if (error) throw error; C.statement = data ? data.data : null; saveC(); await pullClaims();
   }
   async function resolveAccess(user) {
     const { data: adm, error } = await sb.from("group_admins").select("group_id").eq("user_id", user.id);
@@ -282,8 +316,14 @@
     try {
       const p = buildPayload();
       const { data, error } = await sb.rpc("save_group", { gid: C.groupId, p_state: p.state, p_version: C.version || 0, p_statements: p.statements, p_codes: p.codes });
-      if (error) { if (/conflict/.test(error.message)) { await pullGroup(); toast("Updated from another device"); render(); setSync("ok"); } else throw error; }
-      else { C.version = data; C.dirty = false; saveC(); setSync("ok"); }
+      if (error) {
+        if (!/conflict/.test(error.message)) throw error;
+        // Someone else saved first: combine their changes with ours, then save again
+        const base = getBase(), { data: r, error: e2 } = await sb.from("groups").select("state,version").eq("id", C.groupId).single();
+        if (e2) throw e2;
+        if (base) { S = keepLocal(merge3(base, p.state, r.state)); C.version = r.version; setBase(r.state); save(true); saveC(); render(); pushAgain = true; toast("Combined with changes from another device"); }
+        else { await pullGroup(); render(); toast("Updated from another device"); setSync("ok"); }
+      } else { C.version = data; C.dirty = false; saveC(); setBase(p.state); setSync("ok"); }
     } catch (e) { setSync("off"); }
     pushing = false; if (pushAgain) { pushAgain = false; push(); }
   }
@@ -352,7 +392,7 @@
     const views = {
       home: viewHome, members: viewMembers, member: () => viewMember(a), months: viewMonths, month: () => viewMonth(a), monthall: () => viewMonthForm(a),
       loans: viewLoans, loan: () => viewLoan(a), more: viewMore, jamii: viewJamii, fines: viewFines, bank: viewBank,
-      reports: viewReports, report: () => (a === "ytd" ? viewYtd() : viewGeneral(a)), schedule: () => viewSchedule(a), settings: viewSettings,
+      claims: viewClaims, reports: viewReports, report: () => (a === "ytd" ? viewYtd() : viewGeneral(a)), schedule: () => viewSchedule(a), settings: viewSettings,
       profit: () => viewProfit(a), events: viewEvents, event: () => viewEvent(a)
     };
     app.innerHTML = `<div class="page">${(views[r] || viewHome)()}</div>`;
@@ -366,7 +406,7 @@
   }
   function renderTabs(r) {
     const tabs = document.getElementById("tabs");
-    const map = { home: "home", members: "members", member: "members", months: "months", month: "months", loans: "loans", loan: "loans", reports: "reports", report: "reports", schedule: "reports" };
+    const map = { claims: "home", home: "home", members: "members", member: "members", months: "months", month: "months", loans: "loans", loan: "loans", reports: "reports", report: "reports", schedule: "reports" };
     const cur = map[r] || "more";
     const items = [["home", "home", "Home"], ["members", "users", "Members"], ["months", "cal", "Monthly"], ["loans", "coins", "Loans"], ["more", "grid", "More"]];
     tabs.innerHTML = `<a class="brand" href="#/home"><b>Ladies <em>Kikoba</em></b><small>${esc(S.settings.groupName)}</small></a>` +
@@ -516,6 +556,7 @@
         <div class="stat"><div class="ic">${ic("bolt")}</div><small>Interest earned</small><b>${short(g.interestAll)}</b></div>
         <div class="stat p"><div class="ic">${ic("alert")}</div><small>Unpaid fines</small><b>${money(g.unpaidFines)}</b></div>
       </div>
+      ${CLAIMS.filter((c) => c.status === "pending").length ? `<a class="card ytd-card" href="#/claims"><div><div class="eyebrow">Members' payments</div><b>${CLAIMS.filter((c) => c.status === "pending").length} to confirm</b></div>${ic("chev")}</a>` : ""}
       ${attention.length ? `<div class="section-title"><h2>Needs attention</h2><a href="#/loans">All loans</a></div><div class="list">${attention.map(loanRow).join("")}</div>` : ""}
       <div class="section-title"><h2>Recent months</h2><a href="#/months">See all</a></div>
       ${S.months.length ? `<div class="list">${[...S.months].sort((a, b) => b.month.localeCompare(a.month)).slice(0, 3).map(monthRow).join("")}</div>` : empty("No months recorded yet. Tracking starts in " + monthLabel(nextMonth(S.settings.openingDate.slice(0, 7))) + ".", "cal")}`;
@@ -570,7 +611,7 @@
     if (!isAdmin()) return "";
     if (!normPhone(m.phone)) return `<div class="section-title"><h2>Login</h2></div><div class="note">Add her phone number so she can sign in.</div>`;
     const had = !!m.code, code = ensureCode(m); if (!had) setTimeout(schedulePush, 0);
-    return `<div class="section-title"><h2>Login</h2></div><div class="card blue"><p class="muted nomargin">Join code for ${esc(first(m.name))}. She uses it once with her phone number to set a password.</p>
+    return `<div class="section-title"><h2>Login</h2></div><div class="card blue"><p class="muted nomargin">${esc(first(m.name))} signs in with ${esc(prettyPhone(m.phone))}. If she has no login yet, she uses this join code once to set her password.</p>
       <div class="code">${code}</div><div class="btn-row"><button class="btn" data-act="waInvite" data-id="${m.id}">${ic("wa")}Send on WhatsApp</button>
       <button class="btn ghost" data-act="makeAdmin" data-id="${m.id}">${ic("key")}Make admin</button></div></div>`;
   }
@@ -722,7 +763,7 @@
     }
     mt.closed = true; syncMonthFines(mt); save(); toast("Fines applied"); render();
   }
-  function paymentForm(mid, ym) {
+  function paymentForm(mid, ym, claim) {
     if (!S.members.length) { toast("Add members first"); return; }
     ym = ym || currentYm();
     openSheet("Record a payment", `
@@ -751,7 +792,7 @@
       (e.pays || (e.pays = [])).push({ date: f.get("date") || today(), note: String(f.get("note") || "").trim(), shares: sh, jamii: jm, repay: rp, erepay: er });
       if (f.get("clearFines")) S.fines.forEach((fi) => { if (fi.memberId === id && !fi.paid) { fi.paid = true; fi.paidDate = f.get("date") || today(); fi.paidMonth = mt.id; } });
       if (mt.closed) { e.fine = finesFor(id, mt); syncMonthFines(mt); }
-      save(); toast("Payment saved"); go("month/" + mt.id); render();
+      save(); toast("Payment saved"); if (claim) decideClaim(claim.id, "approved", ""); go("month/" + mt.id); render();
     });
     const $ = (i) => document.getElementById(i);
     const upd = () => {
@@ -773,6 +814,60 @@
     document.querySelectorAll(".sheet [data-q]").forEach((b) => (b.onclick = () => { $("psh").value = b.dataset.q; $("psh").dataset.touched = "1"; paintChips(); }));
     $("psh").oninput = () => { $("psh").dataset.touched = "1"; paintChips(); };
     $("pm").onchange = () => { delete $("psh").dataset.touched; upd(); }; $("pmo").onchange = upd; upd();
+    if (claim) {
+      // Start from what the member said she paid; the treasurer can change the split before saving
+      const a = num(claim.amount), w = claim.what || "", put = (el, v) => { if (el && !el.closest("[hidden]")) { el.value = v; return true; } return false; };
+      const jm = $("pj").querySelector("input"); let rest = a;
+      if (/loan/i.test(w) && !/emergency/i.test(w)) { $("psh").value = 0; $("psh").dataset.touched = "1"; jm.checked = false; if (!put($("prp"), a)) $("psh").value = a; }
+      else if (/emergency/i.test(w)) { $("psh").value = 0; $("psh").dataset.touched = "1"; jm.checked = false; put($("per"), a); }
+      else { if (!$("pj").hidden && jm.checked) rest -= S.settings.jamiiFee; $("psh").value = Math.max(0, rest); $("psh").dataset.touched = "1"; ["prp", "per"].forEach((k) => { if ($(k)) $(k).value = 0; }); }
+      paintChips();
+      const n = document.querySelector(".sheet input[name=note]"); if (n) n.value = ["Reported by " + first(mname(mid)), w, claim.note].filter(Boolean).join(" · ");
+      const d = document.querySelector(".sheet input[name=date]"); if (d && claim.paid_on) d.value = claim.paid_on;
+      const h = document.querySelector(".sheet h2"); if (h) h.insertAdjacentHTML("afterend", `<div class="note pink">${esc(first(mname(mid)))} says she paid <b>${money(a)}</b> on ${fdate(claim.paid_on)}${w ? " for " + esc(w.toLowerCase()) : ""}. Check it came in, adjust the split if needed, then save.</div>`);
+    }
+  }
+  /* ================= Payments members report ================= */
+  let CLAIMS = [];
+  const claimMember = (c) => S.members.find((m) => normPhone(m.phone) === c.phone);
+  async function pullClaims() {
+    if (!sb || !C.groupId) return;
+    const q = sb.from("payment_claims").select("*").eq("group_id", C.groupId).order("created_at", { ascending: false }).limit(isAdmin() ? 100 : 20);
+    const { data, error } = isAdmin() ? await q.eq("status", "pending") : await q;
+    if (!error) { CLAIMS = data || []; if (!isAdmin()) { C.claims = CLAIMS; saveC(); } }
+  }
+  async function decideClaim(id, status, reply) {
+    try { const { error } = await sb.rpc("decide_claim", { p_id: id, p_status: status, p_reply: reply || "" }); if (error) throw error; CLAIMS = CLAIMS.filter((c) => c.id !== id); render(); }
+    catch (e) { toast("Could not update the member's report. Try again when online."); }
+  }
+  const CLAIM_KINDS = ["Hisa and Jamii", "Loan repayment", "Emergency loan", "Fines", "Trip", "Other"];
+  function viewClaims() {
+    const list = CLAIMS.filter((c) => c.status === "pending");
+    return topbar("Payments to confirm", "home") + (list.length ? `<p class="muted small">Members report payments here. Check each one came in, then record it. Nothing counts until you do.</p>
+      <div class="list">${list.map((c) => { const m = claimMember(c); return `<div class="row claim"><div class="avatar">${esc(initials(m ? m.name : "?"))}</div>
+        <div class="main"><div class="title">${esc(m ? m.name : prettyPhone(c.phone))}</div><div class="meta">${money(c.amount)} · ${fdate(c.paid_on)}${c.what ? " · " + esc(c.what) : ""}</div>${noteLine(c.note)}
+        <div class="btn-row mt"><button class="btn small" data-act="claimOk" data-id="${c.id}">${ic("check")}Received, record it</button><button class="btn ghost small" data-act="claimNo" data-id="${c.id}">Not received</button></div></div></div>`; }).join("")}</div>`
+      : empty("No payments waiting. When a member reports a payment it shows here for you to confirm.", "check"));
+  }
+  function claimForm() {
+    openSheet("I have made a payment", `<p class="muted small nomargin" style="margin-bottom:14px">Tell the treasurer what you paid. It shows on your statement once she confirms it came in.</p>
+      <div class="grid2"><div class="field"><label>Amount</label><input type="number" inputmode="numeric" name="amount" required min="1"></div><div class="field"><label>Date paid</label><input type="date" name="date" value="${today()}"></div></div>
+      <div class="field"><label>What it is for</label><select name="what">${CLAIM_KINDS.map((k) => `<option>${k}</option>`).join("")}</select></div>
+      <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note" placeholder="e.g. M-Pesa reference, bank slip number"></div><div class="err" id="clerr"></div>`,
+    (f) => {
+      const a = num(f.get("amount")), err = document.getElementById("clerr"); if (a <= 0) { err.textContent = "Enter the amount"; return false; }
+      err.textContent = "Sending...";
+      sb.rpc("submit_claim", { p_amount: a, p_date: f.get("date") || today(), p_what: f.get("what"), p_note: String(f.get("note") || "").trim() })
+        .then(({ error }) => { if (error) throw error; closeSheet(); toast("Sent to the treasurer"); return pullClaims(); }).then(render)
+        .catch(() => { err.textContent = "Could not send. Check your connection and try again."; });
+      return false;
+    });
+  }
+  function claimList() {
+    const list = C.claims || []; if (!list.length) return "";
+    const st = { pending: ["Waiting", "pink"], approved: ["Confirmed", "ok"], rejected: ["Not received", "bad"] };
+    return `<div class="section-title"><h2>Payments I reported</h2></div><div class="list">${list.map((c) => `<div class="row"><div class="main"><div class="title">${money(c.amount)}</div><div class="meta">${fdate(c.paid_on)}${c.what ? " · " + esc(c.what) : ""}</div>${noteLine(c.reply ? "Treasurer: " + c.reply : c.note)}</div>
+      <span class="pill ${st[c.status][1]}">${st[c.status][0]}</span>${c.status === "pending" ? `<button class="icon-btn sm" data-act="claimCancel" data-id="${c.id}" aria-label="Cancel">×</button>` : ""}</div>`).join("")}</div>`;
   }
   function lastShares(mid) { const m = [...S.months].sort((a, b) => b.month.localeCompare(a.month)).find((x) => x.entries[mid] && num(x.entries[mid].shares) > 0); return m ? num(m.entries[mid].shares) : 0; }
 
@@ -1854,6 +1949,8 @@
       <div class="section-title"><h2>Recent months</h2></div>
       ${D.months.length ? `<div class="list">${D.months.map((x) => `<div class="row">${dblock(x.month)}<div class="main"><div class="title">${money(x.shares)}</div><div class="meta">Jamii ${money(x.jamii)}</div></div><div class="end">${x.repay ? money(x.repay) + "<small>repaid</small>" : ""}</div></div>`).join("")}</div>` : empty("Nothing recorded yet.", "cal")}
       <div class="card"><div class="kv"><span>Group bank balance</span><b>${money(D.group.bank)}</b></div><div class="kv"><span>Jamii fund</span><b>${money(D.group.jamii)}</b></div></div>
+      <button class="btn block" data-act="claimNew" style="margin-bottom:10px">${ic("plus")}I have made a payment</button>
+      ${claimList()}
       <button class="btn ghost block" data-act="changePw">${ic("key")}Change password</button>
       <p class="muted small center">Updated ${fdate(D.updated.slice(0, 10))}</p>`;
   }
@@ -1883,6 +1980,10 @@
       addPayout: () => payoutForm(), delPayout: () => { if (confirm("Delete this entry?")) { S.payouts = S.payouts.filter((p) => p.id !== id); save(); render(); } },
       addFine: () => fineForm(),
       fineInfo: () => fineInfo(id),
+      claimNew: () => claimForm(),
+      claimCancel: () => { if (confirm("Cancel this report?")) sb.rpc("cancel_claim", { p_id: id }).then(pullClaims).then(render).catch(() => toast("Could not cancel")); },
+      claimOk: () => { const c = CLAIMS.find((x) => x.id === id), m = c && claimMember(c); if (!m) { toast("No member has this phone number"); return; } paymentForm(m.id, (c.paid_on || today()).slice(0, 7), c); },
+      claimNo: () => { const r = prompt("Why was it not received? (she will see this)", ""); if (r === null) return; decideClaim(id, "rejected", r); },
       payFine: () => { const f = S.fines.find((x) => x.id === id); f.paid = true; f.paidDate = today(); save(); render(); },
       unpayFine: () => { const f = S.fines.find((x) => x.id === id); f.paid = false; delete f.paidDate; delete f.paidMonth; save(); render(); },
       pay: () => paymentForm(id, el.dataset.ym), applyFines: () => applyFines(id),

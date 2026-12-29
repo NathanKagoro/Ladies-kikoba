@@ -163,3 +163,53 @@ grant execute on function public.claim_member(text, text) to authenticated;
 grant execute on function public.make_admin(uuid, text) to authenticated;
 revoke all on function public.is_admin(uuid) from public;
 grant execute on function public.is_admin(uuid) to authenticated;
+
+-- Payments members report from their own login; the treasurer confirms or rejects them.
+create table if not exists public.payment_claims (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups(id) on delete cascade,
+  user_id uuid not null, phone text not null,
+  amount numeric not null check (amount > 0), paid_on date not null,
+  what text not null default '', note text not null default '',
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  created_at timestamptz not null default now(), decided_at timestamptz, decided_by uuid, reply text not null default ''
+);
+alter table public.payment_claims enable row level security;
+drop policy if exists "own or admin claims" on public.payment_claims;
+create policy "own or admin claims" on public.payment_claims for select to authenticated using (user_id = auth.uid() or public.is_admin(group_id));
+grant select on public.payment_claims to authenticated;
+
+create or replace function public.submit_claim(p_amount numeric, p_date date, p_what text, p_note text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare l record; nid uuid;
+begin
+  select * into l from member_links where user_id = auth.uid() limit 1;
+  if l is null then raise exception 'not a member'; end if;
+  if p_amount is null or p_amount <= 0 or p_amount > 1000000000 then raise exception 'bad amount'; end if;
+  if (select count(*) from payment_claims where user_id = auth.uid() and status = 'pending') >= 20 then raise exception 'too many pending'; end if;
+  insert into payment_claims (group_id, user_id, phone, amount, paid_on, what, note)
+  values (l.group_id, auth.uid(), l.phone, p_amount, coalesce(p_date, current_date), left(coalesce(p_what,''),80), left(coalesce(p_note,''),300))
+  returning id into nid;
+  return nid;
+end $$;
+
+create or replace function public.decide_claim(p_id uuid, p_status text, p_reply text) returns integer
+language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  if p_status not in ('approved','rejected') then raise exception 'bad status'; end if;
+  update payment_claims c set status = p_status, decided_at = now(), decided_by = auth.uid(), reply = left(coalesce(p_reply,''),300)
+  where c.id = p_id and c.status = 'pending' and public.is_admin(c.group_id);
+  get diagnostics n = row_count; return n;
+end $$;
+
+create or replace function public.cancel_claim(p_id uuid) returns integer
+language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  delete from payment_claims where id = p_id and user_id = auth.uid() and status = 'pending';
+  get diagnostics n = row_count; return n;
+end $$;
+
+revoke all on function public.submit_claim(numeric, date, text, text), public.decide_claim(uuid, text, text), public.cancel_claim(uuid) from public;
+grant execute on function public.submit_claim(numeric, date, text, text), public.decide_claim(uuid, text, text), public.cancel_claim(uuid) to authenticated;
