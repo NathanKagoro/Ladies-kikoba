@@ -51,13 +51,13 @@
         emergMax: 2000000, emergRate: 2, emergMonths: 3,
         payParent: 3000000, payInlaw: 2000000, payMember: 5000000, pin: ""
       },
-      members: [], months: [], loans: [], repayments: [], fines: [], payouts: [], txns: [], events: [], eventPays: [], profits: []
+      members: [], months: [], loans: [], repayments: [], fines: [], payouts: [], txns: [], events: [], eventPays: [], eventOwed: [], profits: []
     };
   }
   function normalise(d) {
     const b = blank();
     const n = Object.assign(b, d || {}, { settings: Object.assign(b.settings, (d && d.settings) || {}) });
-    ["members", "months", "loans", "repayments", "fines", "payouts", "txns", "events", "eventPays", "profits"].forEach((k) => { if (!Array.isArray(n[k])) n[k] = []; });
+    ["members", "months", "loans", "repayments", "fines", "payouts", "txns", "events", "eventPays", "eventOwed", "profits"].forEach((k) => { if (!Array.isArray(n[k])) n[k] = []; });
     return n;
   }
   function load() {
@@ -275,6 +275,26 @@
       else { C.version = data; C.dirty = false; saveC(); setSync("ok"); }
     } catch (e) { setSync("off"); }
     pushing = false; if (pushAgain) { pushAgain = false; push(); }
+  }
+  async function changePassword(current, next) {
+    const ba = sb && sb.auth && typeof sb.auth.getBetterAuthInstance === "function" ? sb.auth.getBetterAuthInstance() : null;
+    if (!ba || typeof ba.changePassword !== "function") throw new Error("Changing the password is not available right now");
+    const r = await ba.changePassword({ currentPassword: current, newPassword: next, revokeOtherSessions: false });
+    if (r && r.error) throw new Error(/invalid|incorrect/i.test(r.error.message || "") ? "The current password is wrong" : r.error.message || "Could not change the password");
+  }
+  function passwordForm() {
+    openSheet("Change password", `
+      <div class="field"><label>Current password</label><input type="password" name="cur" required autocomplete="current-password"></div>
+      <div class="field"><label>New password (6+ characters)</label><input type="password" name="pw" required minlength="6" autocomplete="new-password"></div>
+      <div class="field"><label>Repeat new password</label><input type="password" name="pw2" required autocomplete="new-password"></div><div class="err" id="cperr"></div>`,
+    (f) => {
+      const err = document.getElementById("cperr"), pw = String(f.get("pw"));
+      if (pw.length < 6) { err.textContent = "Password needs at least 6 characters"; return false; }
+      if (pw !== f.get("pw2")) { err.textContent = "The new passwords do not match"; return false; }
+      err.textContent = "Please wait";
+      changePassword(String(f.get("cur")), pw).then(() => { closeSheet(); toast("Password changed"); }).catch((e) => { err.textContent = authError(e); });
+      return false;
+    });
   }
   async function goOnline(phone, pw) {
     await signUpOrIn(phone, pw);
@@ -1146,6 +1166,10 @@
         ${R.loans.length ? `<div class="rp-scroll"><table><thead><tr><th>#</th><th>Name</th><th>Type</th><th>Taken</th><th>Instalment</th><th>Principal & interest</th><th>Principal only</th><th>Status</th></tr></thead>
         <tbody>${R.loans.map((x, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(mname(x.l.memberId))}</td><td>${x.l.type === "emergency" ? "Emergency" : "Loan"}</td><td>${fdate(x.l.origDate || x.l.date)}</td>${T(x.l.instalment)}${T(x.L.owed)}<td class="n b">${fmt(x.L.balance)}</td><td>${{ active: "On track", behind: "Behind", overdue: "Overdue" }[x.s] || ""}</td></tr>`).join("")}</tbody>
         <tfoot><tr><td></td><td>Total</td><td></td><td></td><td></td>${T(R.loans.reduce((a, x) => a + x.L.owed, 0))}${T(R.loans.reduce((a, x) => a + x.L.balance, 0))}<td></td></tr></tfoot></table></div>` : `<p class="muted">No loans outstanding.</p>`}
+        ${(() => { const tb = tripBalances(R.upto); return tb.length ? `<h2>Trip balances still to pay</h2>
+        <div class="rp-scroll"><table><thead><tr><th>#</th><th>Name</th><th>Trip</th><th>Balance</th><th>Paid</th><th>Still to pay</th></tr></thead>
+        <tbody>${tb.map((t, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(mname(t.o.memberId))}</td><td>${esc(t.ev.name)}</td>${T(t.o.amount)}${T(t.paid)}<td class="n b pk">${fmt(t.left)}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td></td><td>Total</td><td></td>${T(tb.reduce((a, t) => a + t.o.amount, 0))}${T(tb.reduce((a, t) => a + t.paid, 0))}${T(tb.reduce((a, t) => a + t.left, 0))}</tr></tfoot></table></div>` : ""; })()}
         <h2>Funds</h2>
         <table class="rp-funds"><tbody>
           <tr><td>Bank balance on ${fdate(S.settings.openingDate)}</td>${T(S.settings.openingBank)}</tr>
@@ -1188,6 +1212,8 @@
     const ws3 = XLSX.utils.aoa_to_sheet(lo); ws3["!cols"] = [{ wch: 5 }, { wch: 24 }, { wch: 11 }, { wch: 12 }].concat(Array(4).fill({ wch: 18 })); XLSX.utils.book_append_sheet(wb, ws3, "Loans");
     const f = head.concat([["Item", "Amount"], ["Opening bank balance", r0(S.settings.openingBank)], ["Contributions received", r0(g.sharesIn + g.jamiiIn)], ["Loan repayments received", r0(g.repaid)], ["Fines received", r0(g.finesIn)], ["Bank interest less charges", r0(g.bankInt - g.bankChg)], ["Loans paid out", -r0(g.disbursed)], ["Rambi rambi paid", -r0(g.payouts)], ["Expenses", -r0(g.expenses)], ["Trip and event payments", r0(g.eventIn)], ["Profit share paid out", -r0(g.profitPaid)], ["Bank balance (system)", r0(g.bank)], ["Jamii fund", r0(g.jamii)], ["Main fund", r0(g.main)], ["Interest earned on loans", r0(g.interestAll)]]);
     if (R.mt && R.mt.bank !== "" && R.mt.bank != null) f.push(["Bank balance (statement)", num(R.mt.bank)], ["Difference", r0(num(R.mt.bank) - g.bank)]);
+    const tb = tripBalances(R.upto);
+    if (tb.length) { const t = head.concat([["S/N", "Name", "Trip", "Balance", "Paid", "Still to pay"]], tb.map((x, i) => [i + 1, mname(x.o.memberId), x.ev.name, r0(x.o.amount), r0(x.paid), r0(x.left)])); const wsT = XLSX.utils.aoa_to_sheet(t); wsT["!cols"] = [{ wch: 5 }, { wch: 24 }, { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 14 }]; XLSX.utils.book_append_sheet(wb, wsT, "Trip balances"); }
     const ws4 = XLSX.utils.aoa_to_sheet(f); ws4["!cols"] = [{ wch: 32 }, { wch: 18 }]; XLSX.utils.book_append_sheet(wb, ws4, "Funds");
     XLSX.writeFile(wb, `${S.settings.groupName.replace(/\W+/g, "-")}-${ym}.xlsx`);
   }
@@ -1202,22 +1228,51 @@
     const list = [...S.events].sort((a, b) => b.date.localeCompare(a.date));
     return topbar("Trips & events", "more", `<button class="icon-btn" data-act="addEvent" aria-label="Add">${ic("plus")}</button>`) +
       `<button class="btn block" data-act="addEvent" style="margin-bottom:16px">${ic("plus")}New trip or event</button>` +
-      (list.length ? `<div class="list">${list.map((ev) => { const x = eventSums(ev); return `<a class="row" href="#/event/${ev.id}">${dblock(ev.date.slice(0, 7))}<div class="main"><div class="title">${esc(ev.name)}</div><div class="meta">Paid from ${ev.fund === "jamii" ? "Jamii" : "main fund"} · members paid ${short(x.collected)}</div></div><div class="end">${money(x.cost)}<small>cost</small></div></a>`; }).join("")}</div>`
+      (list.length ? `<div class="list">${list.map((ev) => { const x = eventSums(ev); return `<a class="row" href="#/event/${ev.id}">${dblock(ev.date.slice(0, 7))}<div class="main"><div class="title">${esc(ev.name)}</div><div class="meta">Paid from ${ev.fund === "jamii" ? "Jamii" : "main fund"}${x.collected ? " · members paid " + short(x.collected) : ""}</div></div>${(() => { const left = eventOwedRows(ev).reduce((a, r) => a + r.left, 0); return left >= 1 ? `<div class="end"><span class="bad-t">${money(left)}</span><small>to pay</small></div>` : `<div class="end">${money(x.cost)}<small>cost</small></div>`; })()}</a>`; }).join("")}</div>`
         : empty("Record trips, the AGM and other group spending here. Members' own payments towards a trip can be tracked too.", "cal"));
+  }
+  // Money members owe back to the group for a trip (kept on the trip, not on members' profiles)
+  function eventOwedRows(ev, upto = "9999-12-31") {
+    return S.eventOwed.filter((o) => o.eventId === ev.id).map((o) => {
+      const paid = S.eventPays.filter((p) => p.eventId === ev.id && p.memberId === o.memberId && p.date <= upto && p.date > (o.from || "0000")).reduce((a, p) => a + p.amount, 0);
+      return { o, paid, left: Math.max(0, o.amount - paid) };
+    });
+  }
+  function tripBalances(upto = "9999-12-31") {
+    const out = [];
+    for (const ev of S.events) for (const r of eventOwedRows(ev, upto)) if (r.left >= 1) out.push({ ev, ...r });
+    return out;
   }
   function viewEvent(id) {
     const ev = S.events.find((e) => e.id === id); if (!ev) return topbar("Trips & events", "events") + empty("Not found");
-    const x = eventSums(ev);
-    const byMember = {}; x.pays.forEach((p) => (byMember[p.memberId] = (byMember[p.memberId] || 0) + p.amount));
+    const x = eventSums(ev), owed = eventOwedRows(ev);
+    const owedLeft = owed.reduce((a, r) => a + r.left, 0);
+    const owedIds = new Set(owed.map((r) => r.o.memberId));
+    const byMember = {}; x.pays.filter((p) => !owedIds.has(p.memberId)).forEach((p) => (byMember[p.memberId] = (byMember[p.memberId] || 0) + p.amount));
+    const heroMain = x.costs.length || !owed.length
+      ? `<div class="eyebrow">Total cost</div><div class="big">${bigMoney(x.cost)}</div>
+        <div class="split"><div><small>Paid by members</small><b>${money(x.collected)}</b></div><div><small>${owed.length ? "Still to pay" : "Covered by the group"}</small><b>${money(owed.length ? owedLeft : Math.max(0, x.net))}</b></div></div>`
+      : `<div class="eyebrow">Still to pay to the ${ev.fund === "jamii" ? "Jamii fund" : "main fund"}</div><div class="big">${bigMoney(owedLeft)}</div>
+        <div class="split"><div><small>Balances in total</small><b>${money(owed.reduce((a, r) => a + r.o.amount, 0))}</b></div><div><small>Paid so far</small><b>${money(owed.reduce((a, r) => a + r.paid, 0))}</b></div></div>`;
     return topbar("", "events", `<button class="icon-btn" data-act="editEvent" data-id="${id}" aria-label="Edit">${ic("edit")}</button>`) + `
       <div class="hero"><div class="hero-top"><div><div class="date">${fdate(ev.date)} · from ${ev.fund === "jamii" ? "Jamii" : "main fund"}</div><h1 class="gname">${styledName(ev.name)}</h1></div></div>
-        <div class="hero-rule"></div><div class="eyebrow">Total cost</div><div class="big">${bigMoney(x.cost)}</div>
-        <div class="split"><div><small>Paid by members</small><b>${money(x.collected)}</b></div><div><small>Covered by the group</small><b>${money(Math.max(0, x.net))}</b></div></div></div>
-      <div class="btn-row" style="margin-bottom:6px"><button class="btn" data-act="addTxn" data-id="${id}">${ic("plus")}Add a cost</button><button class="btn ghost" data-act="addEventPay" data-id="${id}">${ic("users")}Member payment</button></div>
+        <div class="hero-rule"></div>${heroMain}</div>
+      <div class="btn-row" style="margin-bottom:6px"><button class="btn" data-act="addEventPay" data-id="${id}">${ic("plus")}${owed.length ? "Record a payment" : "Member payment"}</button><button class="btn ghost" data-act="addTxn" data-id="${id}">${ic("doc")}Add a cost</button></div>
+      <div class="section-title"><h2>Balances to pay</h2><a href="#" data-act="addOwed" data-id="${id}">Add</a></div>
+      ${owed.length ? `<div class="list">${owed.sort((a, b) => b.left - a.left).map((r) => `<div class="row"><div class="avatar">${esc(initials(mname(r.o.memberId)))}</div>
+        <div class="main"><div class="title">${esc(mname(r.o.memberId))}</div>${r.paid ? `<div class="meta">Paid ${money(r.paid)} of ${money(r.o.amount)}</div>` : ""}</div>
+        <div class="end">${r.left >= 1 ? `<span class="bad-t">${money(r.left)}</span><small>left</small>` : `<span class="pill ok">Settled</span>`}</div>
+        <button class="icon-btn sm" data-act="delOwed" data-id="${r.o.id}" aria-label="Remove">×</button></div>`).join("")}</div>`
+        : empty("Add each person's share of the cost that is still to pay.", "check")}
       <div class="section-title"><h2>Costs</h2></div>
-      ${x.costs.length ? `<div class="list">${x.costs.sort((a, b) => b.date.localeCompare(a.date)).map(txnRow).join("")}</div>` : empty("No costs yet.", "doc")}
-      <div class="section-title"><h2>Member payments</h2></div>
-      ${x.pays.length ? `<div class="list">${Object.entries(byMember).sort((a, b) => b[1] - a[1]).map(([mid, amt]) => `<div class="row"><div class="avatar">${esc(initials(mname(mid)))}</div><div class="main"><div class="title">${esc(mname(mid))}</div><div class="meta">${x.pays.filter((p) => p.memberId === mid).map((p) => fdate(p.date)).join(", ")}</div></div><div class="end">${money(amt)}</div><button class="icon-btn sm" data-act="delEventPay" data-id="${x.pays.filter((p) => p.memberId === mid).slice(-1)[0].id}" aria-label="Delete latest">×</button></div>`).join("")}</div>` : empty("No member payments.", "users")}`;
+      ${x.costs.length ? `<div class="list">${x.costs.sort((a, b) => b.date.localeCompare(a.date)).map(txnRow).join("")}</div>` : empty("No costs recorded in the app.", "doc")}
+      ${Object.keys(byMember).length ? `<div class="section-title"><h2>Member payments</h2></div><div class="list">${Object.entries(byMember).sort((a, b) => b[1] - a[1]).map(([mid, amt]) => `<div class="row"><div class="avatar">${esc(initials(mname(mid)))}</div><div class="main"><div class="title">${esc(mname(mid))}</div><div class="meta">${x.pays.filter((p) => p.memberId === mid).map((p) => fdate(p.date)).join(", ")}</div></div><div class="end">${money(amt)}</div><button class="icon-btn sm" data-act="delEventPay" data-id="${x.pays.filter((p) => p.memberId === mid).slice(-1)[0].id}" aria-label="Delete latest">×</button></div>`).join("")}</div>` : ""}`;
+  }
+  function owedForm(eventId) {
+    openSheet("Balance to pay", `<p class="muted small nomargin" style="margin-bottom:14px">Her share of the trip cost that is still to pay. It stays on this trip, not on her profile.</p>
+      <div class="field"><label>Member</label><select name="memberId">${memberOptions()}</select></div>
+      <div class="field"><label>Balance</label><input type="number" name="amount" required></div>`,
+    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.eventOwed.push({ id: uid(), eventId, memberId: f.get("memberId"), amount: a, from: today() < S.settings.openingDate ? "0000" : "" }); save(); toast("Saved"); render(); });
   }
   function eventForm(ev) {
     const isNew = !ev; ev = ev || { fund: "jamii", date: today() };
@@ -1226,10 +1281,12 @@
       <div class="field"><label>Paid from</label><select name="fund"><option value="jamii" ${ev.fund === "jamii" ? "selected" : ""}>Jamii fund</option><option value="main" ${ev.fund === "main" ? "selected" : ""}>Main fund</option></select></div></div>`,
     (f) => { const d = { name: String(f.get("name")).trim(), date: f.get("date") || today(), fund: f.get("fund") }; if (!d.name) return false;
       if (isNew) { const e = Object.assign({ id: uid() }, d); S.events.push(e); save(); go("event/" + e.id); } else { Object.assign(S.events.find((x) => x.id === ev.id), d); save(); render(); } },
-    isNew ? null : () => { S.events = S.events.filter((x) => x.id !== ev.id); S.eventPays = S.eventPays.filter((p) => p.eventId !== ev.id); S.txns.forEach((t) => { if (t.eventId === ev.id) t.eventId = ""; }); save(); go("events"); });
+    isNew ? null : () => { S.events = S.events.filter((x) => x.id !== ev.id); S.eventPays = S.eventPays.filter((p) => p.eventId !== ev.id); S.eventOwed = S.eventOwed.filter((o) => o.eventId !== ev.id); S.txns.forEach((t) => { if (t.eventId === ev.id) t.eventId = ""; }); save(); go("events"); });
   }
   function eventPayForm(eventId) {
-    openSheet("Member payment", `<div class="field"><label>Member</label><select name="memberId">${memberOptions()}</select></div>
+    const owing = eventOwedRows(S.events.find((e) => e.id === eventId) || { id: "" }).filter((r) => r.left >= 1);
+    const opts = owing.length ? owing.map((r) => `<option value="${r.o.memberId}">${esc(mname(r.o.memberId))} (owes ${money(r.left)})</option>`).join("") + S.members.filter((m) => m.active !== false && !owing.some((r) => r.o.memberId === m.id)).sort(byName).map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("") : memberOptions();
+    openSheet(owing.length ? "Trip payment" : "Member payment", `<div class="field"><label>Member</label><select name="memberId">${opts}</select></div>
       <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" required></div><div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>`,
     (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.eventPays.push({ id: uid(), eventId, memberId: f.get("memberId"), amount: a, date: f.get("date") || today() }); save(); toast("Saved"); render(); });
   }
@@ -1366,7 +1423,8 @@
   }
   function onlineCard() {
     if (!sb) return `<div class="card blue"><h3>Logins</h3><p class="muted small nomargin">Logins are switched off until the database is connected in config.js. Until then the records stay on this device.</p></div>`;
-    if (isAdmin()) return `<div class="card blue"><h3>Logins</h3><div class="kv"><span>Signed in as</span><b>${prettyPhone(C.phone)}</b></div><div class="kv"><span>Status</span><b>${syncPill()}</b></div></div>`;
+    if (isAdmin()) return `<div class="card blue"><h3>Logins</h3><div class="kv"><span>Signed in as</span><b>${prettyPhone(C.phone)}</b></div><div class="kv"><span>Status</span><b>${syncPill()}</b></div>
+      <button class="btn ghost block mt" data-act="changePw">${ic("key")}Change password</button></div>`;
     return `<form class="card blue" id="of" novalidate><h3>Put the group online</h3><p class="muted small nomargin" style="margin-bottom:14px">Create the treasurer login. Members can then sign in to see their own records.</p>
       <div class="field"><label>Phone number</label><input type="tel" name="phone" required></div>
       <div class="grid2"><div class="field"><label>Password</label><input type="password" name="pw" required minlength="6"></div><div class="field"><label>Repeat</label><input type="password" name="pw2" required></div></div>
@@ -1430,6 +1488,7 @@
       <div class="section-title"><h2>Recent months</h2></div>
       ${D.months.length ? `<div class="list">${D.months.map((x) => `<div class="row">${dblock(x.month)}<div class="main"><div class="title">${money(x.shares)}</div><div class="meta">Jamii ${money(x.jamii)}</div></div><div class="end">${x.repay ? money(x.repay) + "<small>repaid</small>" : ""}</div></div>`).join("")}</div>` : empty("Nothing recorded yet.", "cal")}
       <div class="card"><div class="kv"><span>Group bank balance</span><b>${money(D.group.bank)}</b></div><div class="kv"><span>Jamii fund</span><b>${money(D.group.jamii)}</b></div></div>
+      <button class="btn ghost block" data-act="changePw">${ic("key")}Change password</button>
       <p class="muted small center">Updated ${fdate(D.updated.slice(0, 10))}</p>`;
   }
 
@@ -1462,7 +1521,8 @@
       pay: () => paymentForm(id, el.dataset.ym), applyFines: () => applyFines(id),
       addTxn: () => txnForm(id), loadRecords: () => recordsForm(),
       addEvent: () => eventForm(), editEvent: () => eventForm(S.events.find((e) => e.id === id)),
-      addEventPay: () => eventPayForm(id),
+      addEventPay: () => eventPayForm(id), addOwed: () => owedForm(id),
+      delOwed: () => { if (confirm("Remove this balance?")) { S.eventOwed = S.eventOwed.filter((o) => o.id !== id); save(); render(); } },
       delEventPay: () => { if (confirm("Delete this payment?")) { S.eventPays = S.eventPays.filter((x) => x.id !== id); save(); render(); } },
       recordProfit: () => recordProfit(),
       delProfit: () => { if (confirm("Delete this profit share record? Fines it marked as paid go back to unpaid.")) { const pr = S.profits.find((x) => x.id === id); S.fines.forEach((f) => { if (f.paidProfit === id) { f.paid = false; delete f.paidDate; delete f.paidProfit; } }); S.profits = S.profits.filter((x) => x.id !== id); save(); go("profit"); } },
@@ -1477,6 +1537,7 @@
         window.open(`https://wa.me/${normPhone(m.phone)}?text=` + encodeURIComponent(msg), "_blank");
       },
       makeAdmin: async () => { const { data, error } = await sb.rpc("make_admin", { gid: C.groupId, p_phone: normPhone(member(id).phone) }); toast(error ? authError(error) : data > 0 ? "She can now manage the books" : "She must sign in once first"); },
+      changePw: () => passwordForm(),
       logout: () => { if (confirm("Sign out of this device?")) logout(); }
     };
     if (acts[el.dataset.act]) acts[el.dataset.act]();
