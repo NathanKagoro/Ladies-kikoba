@@ -614,6 +614,7 @@
     if (!isAdmin()) return "";
     if (!normPhone(m.phone)) return `<div class="section-title"><h2>Login</h2></div><div class="note">Add her phone number so she can sign in.</div>`;
     return `<div class="section-title"><h2>Login</h2></div><div class="card blue"><p class="muted nomargin">${esc(first(m.name))} signs in with her phone number <b>${esc(prettyPhone(m.phone))}</b> and her password.</p>
+      <div class="btn-row mt"><button class="btn ghost" data-act="resetPw" data-id="${m.id}">${ic("key")}Reset password</button></div>
       <div class="btn-row mt"><button class="btn" data-act="waInvite" data-id="${m.id}">${ic("wa")}Send on WhatsApp</button>
       <button class="btn ghost" data-act="makeAdmin" data-id="${m.id}">${ic("key")}Make admin</button></div></div>`;
   }
@@ -2010,6 +2011,12 @@
       },
       makeAdmin: async () => { const { data, error } = await sb.rpc("make_admin", { gid: C.groupId, p_phone: normPhone(member(id).phone) }); toast(error ? authError(error) : data > 0 ? "She can now manage the books" : "She must sign in once first"); },
       changePw: () => passwordForm(),
+      resetPw: async () => {
+        const m = member(id); if (!m || !sb) return;
+        if (!confirm(`Reset ${first(m.name)}'s password to kikoba123? She will be signed out and can then sign in with ${prettyPhone(m.phone)} and kikoba123.`)) return;
+        const { data, error } = await sb.rpc("reset_member_password", { gid: C.groupId, p_phone: normPhone(m.phone) });
+        toast(error ? "Could not reset. Check the connection and try again." : data > 0 ? `Done. ${first(m.name)}'s password is now kikoba123` : "She has no login yet");
+      },
       memberNote: () => { const m = member(id); noteForm("Notes on " + first(m.name), m.notes, (t) => (m.notes = t)); },
       loanNote: () => { const l = S.loans.find((x) => x.id === id); noteForm("Loan note", l.note, (t) => (l.note = t)); },
       logout: () => { if (confirm("Sign out of this device?")) logout(); }
