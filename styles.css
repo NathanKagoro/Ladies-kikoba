@@ -509,3 +509,7 @@ details.sched summary .pk { margin-left: auto; color: var(--pink-d); font-weight
 .sched-foot { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 12.5px; color: var(--blue-d); }
 .sched-foot .pk { color: var(--pink-d); }
 @media print { details.sched { break-inside: auto; border: 0; padding: 0; } details.sched summary { font-size: 13px; } .report table.wide td, .report table.wide th { font-size: 8.5px; padding: 4px 4px; } .muted { color: #777; } }
+button.row.tap { width: 100%; text-align: left; font: inherit; color: inherit; border: 0; cursor: pointer; }
+button.row.tap .end { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+button.row.tap .end .pill { font-size: 10.5px; padding: 3px 8px; }
+.title.wrap { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
