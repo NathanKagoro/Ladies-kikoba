@@ -1331,7 +1331,7 @@
     const L = ledger(l), s = loanStatus(l);
     const reps = [...L.rows].reverse();
     const headline = l.closed ? 0 : l.type === "emergency" ? L.owed : L.balance;
-    return topbar(l.type === "emergency" ? "Emergency loan" : "Loan", "loans") + `
+    return topbar(l.type === "emergency" ? "Emergency loan" : "Loan", "loans", `<button class="icon-btn" data-act="editLoan" data-id="${l.id}" aria-label="Edit">${ic("edit")}</button>`) + `
       <div class="hero">
         <div class="hero-top"><div><div class="date">${l.closed ? "Closed " + fdate(l.closedDate) : "Taken " + fdate(l.origDate || l.date)}</div><h1 class="gname"><a href="#/member/${l.memberId}">${styledName(mname(l.memberId))}</a></h1></div>${statusPill(s)}</div>
         <div class="hero-rule"></div>
@@ -1420,6 +1420,38 @@
     };
     $("lt").onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; type = b.dataset.t; $("ltype").value = type; $("lt").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); upd(); };
     ["lm", "la", "lmo", "lr"].forEach((i) => ($(i).oninput = upd)); $("lm").onchange = upd; upd();
+  }
+  // Change a loan's details after it was entered; repayments stay as they are and the balance is worked out again
+  function editLoanForm(id) {
+    const l = S.loans.find((x) => x.id === id); if (!l) return;
+    const em = l.type === "emergency", f2 = (n) => Math.round(num(n) * 100) / 100;
+    const fld = (name, label, v, extra = "") => `<div class="field"><label>${label}</label><input type="${name.includes("ate") && !name.includes("rate") ? "date" : "number"}" name="${name}" value="${v ?? ""}" ${extra}></div>`;
+    openSheet("Edit loan", `<div class="note">${esc(mname(l.memberId))} · ${em ? "Emergency loan" : "Loan"}${l.closed ? " · closed" : ""}</div>
+      ${l.opening ? `<div class="grid2">${fld("origAmount", "Original amount", f2(l.origAmount || l.amount))}${fld("origDate", "Date taken", l.origDate || "")}</div>
+        <div class="grid2">${fld("amount", em ? "Still owed on " + fdate(S.settings.openingDate) + " (with interest)" : "Balance on " + fdate(S.settings.openingDate), f2(em ? l.amount * (1 + l.rate / 100) : l.amount))}${em ? "" : fld("arrears", "Overdue on " + fdate(S.settings.openingDate), f2(l.arrears || 0))}</div>`
+        : l.closed ? `<div class="grid2">${fld("amount", "Amount", f2(l.amount))}${fld("date", "Date taken", l.date)}</div>${fld("closedDate", "Date closed", l.closedDate || "")}${fld("interestPaid", "Interest paid", f2(l.interestPaid || 0))}`
+        : `<div class="grid2">${fld("amount", "Amount", f2(l.amount))}${fld("date", "Date taken", l.date)}</div>`}
+      ${em ? `${fld("rate", "Interest % (flat, once)", l.rate)}` : l.closed ? "" : `<div class="grid2">${fld("months", "Months", l.months, 'min="1" max="120"')}${fld("rate", "Interest % a year", l.rate)}</div>
+        ${fld("instalment", "Monthly instalment", f2(l.instalment))}<label class="chip"><input type="checkbox" name="recalc" ${l.opening ? "" : "checked"}> <span>Work out the instalment from the amount, months and interest</span></label>`}
+      ${l.offset ? `<div class="note">${money(l.offset)} of this loan went to her old loans. That part stays as it is.</div>` : ""}
+      <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note" value="${esc(l.note || "")}"></div><div class="err" id="elerr"></div>`,
+    (f) => {
+      const g = (k) => f.get(k), amount = num(g("amount"));
+      if (amount <= 0) { document.getElementById("elerr").textContent = "Enter the amount"; return false; }
+      if (l.offset && amount < l.offset) { document.getElementById("elerr").textContent = "The loan can't be less than the " + money(l.offset) + " that went to her old loans"; return false; }
+      if (g("rate") !== null) l.rate = num(g("rate"));
+      if (l.opening) {
+        l.origAmount = num(g("origAmount")) || l.origAmount; l.origDate = g("origDate") || l.origDate;
+        l.amount = em ? amount / (1 + l.rate / 100) : amount;
+        if (!em) { const ar = num(g("arrears")); if (ar !== num(l.arrears)) { l.arrears = ar; delete l.arrearsItems; if (ar) l.arrearsItems = [{ ym: S.settings.openingDate.slice(0, 7), amount: ar }]; } }
+      } else { l.amount = amount; if (g("date")) l.date = g("date"); }
+      if (l.closed) { l.closedDate = g("closedDate") || l.closedDate; l.interestPaid = num(g("interestPaid")); }
+      else if (em) { l.instalment = r2((l.amount * (1 + l.rate / 100)) / Math.max(1, l.months)); }
+      else { l.months = Math.max(1, num(g("months")) || l.months); l.instalment = g("recalc") ? r2(pmt(l.opening ? l.amount : l.amount, l.rate, l.months)) : num(g("instalment")) || l.instalment; }
+      l.note = String(g("note") || "").trim(); l.edited = today();
+      for (const mt of S.months.filter((m) => m.closed && m.entries[l.memberId])) { mt.entries[l.memberId].fine = finesFor(l.memberId, mt); syncMonthFines(mt); }
+      save(); toast("Loan updated"); render();
+    }, () => { S.loans = S.loans.filter((x) => x.id !== id); S.repayments = S.repayments.filter((r) => r.loanId !== id && r.offsetBy !== id); save(); toast("Deleted"); go("loans"); });
   }
   function loanProblem(type, mid, amount) {
     const s = S.settings;
@@ -2320,6 +2352,7 @@
       addMember: () => memberForm(), editMember: () => memberForm(member(id)),
       newLoan: () => loanForm(id), existingLoan: () => existingLoanForm(id), pastLoan: () => pastLoanForm(id), repay: () => repayForm(id),
       delRepay: () => { if (confirm("Delete this repayment?")) { S.repayments = S.repayments.filter((r) => r.id !== id); save(); render(); } },
+      editLoan: () => editLoanForm(id),
       delLoan: () => { if (confirm("Delete this loan and its repayments?")) { S.loans = S.loans.filter((l) => l.id !== id); S.repayments = S.repayments.filter((r) => r.loanId !== id && r.offsetBy !== id); save(); toast("Deleted"); go("loans"); } },
       addPayout: () => payoutForm(), delPayout: () => { if (confirm("Delete this entry?")) { S.payouts = S.payouts.filter((p) => p.id !== id); save(); render(); } },
       addFine: () => fineForm(),
