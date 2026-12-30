@@ -241,9 +241,9 @@
     const s = S.settings; let bank = num(s.openingBank), jamii = num(s.openingJamii);
     let sharesIn = 0, jamiiIn = 0, annualIn = 0, repaid = 0, interestIn = 0, finesIn = 0, disbursed = 0, payouts = 0, bankInt = 0, bankChg = 0, expenses = 0;
     for (const mt of S.months) { if (mt.date > upto) continue; for (const id in mt.entries) { const e = mt.entries[id]; sharesIn += num(e.shares); jamiiIn += num(e.jamii); annualIn += num(e.annual); } }
-    for (const r of S.repayments) if (r.date <= upto) repaid += r.amount;
+    for (const r of S.repayments) if (r.date <= upto && !r.offsetBy) repaid += r.amount; // paid from a new loan: no cash moved
     for (const f of S.fines) finesIn += finePaidBy(f, upto);
-    for (const l of S.loans) if (!l.closed && !l.opening && l.date <= upto) disbursed += l.amount;
+    for (const l of S.loans) if (!l.closed && !l.opening && l.date <= upto) disbursed += l.amount - num(l.offset);
     let fromMain = 0;
     for (const p of S.payouts) if (p.date <= upto) { payouts += p.amount; jamii -= p.fromJamii; fromMain += p.fromMain; }
     for (const x of S.txns) {
@@ -1338,7 +1338,7 @@
         ${!l.closed && l.type !== "emergency" ? `<div class="kv"><span>Still to pay with interest</span><b>${money(L.owed)}</b></div>` : ""}
         ${!l.closed && l.type !== "emergency" && (() => { const ref = [monthEnd(prevMonth(today().slice(0, 7))), S.settings.openingDate].sort().pop(); const od = loanShortfall(l, ref); return od >= 1 ? `<div class="kv"><span>Overdue by ${fdate(ref)}</span><b class="bad-t">${money(od)}</b></div>` : ""; })()}
         ${l.type === "emergency" && !l.closed ? `<div class="kv"><span>Due by</span><b>${fdate(addMonths(l.origDate || l.date, l.months))}</b></div>` : ""}
-        ${l.offset ? `<div class="kv"><span>Cleared her earlier loan</span><b>${money(l.offset)}</b></div><div class="kv"><span>Cash paid out</span><b>${money(l.amount - l.offset)}</b></div>` : ""}
+        ${l.offset ? `<div class="kv"><span>Used to pay off old loans</span><b>${money(l.offset)}</b></div><div class="kv"><span>Cash paid out</span><b>${money(l.amount - l.offset)}</b></div>` : ""}
 
       </div>
       ${noteCard(l.note, "loanNote", id, "Notes")}
@@ -1368,7 +1368,7 @@
       <div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>
       <div class="grid2" id="lterms"><div class="field"><label>Months</label><input type="number" name="months" id="lmo" value="${s.loanMonths}" min="1" max="60"></div>
       <div class="field"><label>Interest % a year</label><input type="number" name="rate" id="lr" value="${s.loanRate}" step="0.5"></div></div>
-      <label class="chip" id="loff" hidden><input type="checkbox" name="offset"> <span id="lofft"></span></label>
+      <div class="field" id="loff" hidden><label>Use part of this loan to pay off her old loans</label><div id="lofl"></div></div>
       <div class="note pink" id="lsum"></div>
       <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note" placeholder="e.g. school fees, approved at December meeting"></div><div class="err" id="lerr"></div>
       <input type="hidden" name="type" id="ltype" value="normal">`,
@@ -1379,24 +1379,35 @@
       const rate = type === "emergency" ? s.emergRate : num(f.get("rate"));
       const inst = type === "emergency" ? (amount * (1 + rate / 100)) / months : pmt(amount, rate, months);
       const loan = { id: uid(), memberId: mid, type, amount, months, rate, instalment: Math.round(inst), date: f.get("date") || today(), note: String(f.get("note") || "").trim() };
-      const old = type === "normal" ? normalLoan(mid) : null;
-      if (old && f.get("offset")) {
-        const bal = ledger(old).balance; const payoff = Math.round(bal + (bal * old.rate) / 1200);
-        S.repayments.push({ id: uid(), loanId: old.id, date: loan.date, amount: payoff, offsetBy: loan.id }); loan.offset = payoff;
-      }
+      // Money that goes straight from the new loan to her old loans never leaves the bank
+      const offs = [...document.querySelectorAll("#lofl input")].map((x) => ({ id: x.dataset.loan, a: num(x.value), max: num(x.dataset.max) })).filter((x) => x.a > 0);
+      const offTot = offs.reduce((a, x) => a + x.a, 0);
+      if (offTot > amount) { document.getElementById("lerr").textContent = "More is going to old loans than the new loan itself"; return false; }
+      const over = offs.find((x) => x.a > x.max + 0.01); if (over) { document.getElementById("lerr").textContent = "That is more than she owes on her old loan (" + money(over.max) + ")"; return false; }
+      for (const x of offs) S.repayments.push({ id: uid(), loanId: x.id, date: loan.date, amount: x.a, offsetBy: loan.id, note: "Paid from her new loan" });
+      if (offTot) loan.offset = offTot;
       S.loans.push(loan); save(); toast("Loan saved"); go("loan/" + loan.id);
     });
     const $ = (i) => document.getElementById(i); let type = "normal";
     const upd = () => {
       const mid = $("lm").value, a = num($("la").value);
       $("lterms").hidden = type === "emergency";
-      const old = type === "normal" ? normalLoan(mid) : null;
-      $("loff").hidden = !old;
-      if (old) $("lofft").textContent = "Clear her current loan (" + money(ledger(old).balance) + ") from this one";
+      const olds = liveLoans(mid).filter((l) => (l.type === "emergency" ? ledger(l).owed : ledger(l).balance) >= 1);
+      $("loff").hidden = !olds.length;
+      if ($("lofl").dataset.mid !== mid) {
+        $("lofl").dataset.mid = mid;
+        $("lofl").innerHTML = olds.map((l) => { const L = ledger(l), full = l.type === "emergency" ? L.owed : L.balance + (L.balance * l.rate) / 1200;
+          return `<div class="off-row"><div class="meta">${l.type === "emergency" ? "Emergency loan" : "Loan"} of ${money(l.origAmount || l.amount)} · to clear it: <b>${money(full)}</b></div>
+            <div class="kv"><input type="number" inputmode="numeric" data-loan="${l.id}" data-max="${Math.round(full * 100) / 100}" value="0" min="0" class="mini"><button type="button" class="btn soft small" data-full="${Math.round(full * 100) / 100}">Clear it</button></div></div>`; }).join("");
+        $("lofl").querySelectorAll("input").forEach((x) => (x.oninput = upd));
+        $("lofl").querySelectorAll("[data-full]").forEach((b) => (b.onclick = () => { b.previousElementSibling.value = b.dataset.full; upd(); }));
+      }
+      const offTot = [...$("lofl").querySelectorAll("input")].reduce((t, x) => t + num(x.value), 0);
       let html;
       if (type === "emergency") { const tot = a * (1 + s.emergRate / 100); html = `Up to ${money(s.emergMax)} · ${s.emergRate}% · repaid within ${s.emergMonths} months<br>Total to repay <b>${money(tot)}</b>, in any amounts before the deadline`; }
       else { const mo = Math.max(1, num($("lmo").value)), r = num($("lr").value), p = pmt(a, r, mo); html = `Her limit: <b>${money(loanLimit(mid))}</b><br>Instalment <b>${money(p)}</b> a month, <b>${money(p * mo)}</b> in total`; }
-      $("lsum").innerHTML = html; $("lerr").textContent = a ? loanProblem(type, mid, a) || "" : "";
+      if (offTot) html += `<br>To her old loans <b>${money(offTot)}</b> · cash she receives <b>${money(Math.max(0, a - offTot))}</b>`;
+      $("lsum").innerHTML = html; $("lerr").textContent = a ? loanProblem(type, mid, a) || (offTot > a ? "More is going to old loans than the new loan itself" : "") : "";
     };
     $("lt").onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; type = b.dataset.t; $("ltype").value = type; $("lt").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); upd(); };
     ["lm", "la", "lmo", "lr"].forEach((i) => ($(i).oninput = upd)); $("lm").onchange = upd; upd();
