@@ -911,10 +911,16 @@
       <div class="grid2">${fld("shares", "Hisa", p.shares)}${fld("jamii", "Jamii", p.jamii)}</div>
       ${hasN || hasE ? `<div class="grid2">${hasN ? fld("repay", "Loan repayment", p.repay) : ""}${hasE ? fld("erepay", "Emergency loan", p.erepay) : ""}</div>` : ""}
       ${p.fines || p.trips ? `<div class="note">${[p.fines ? "Fines paid " + money(p.fines) : "", p.trips ? "Trip " + money(p.trips) : ""].filter(Boolean).join(" · ")}. Deleting this payment undoes these too.</div>` : ""}
+      ${isRO() ? "" : `<div id="pah"></div><button type="button" class="btn ghost block" id="padd">${ic("plus")}Part of it was for another month</button><div class="hint" id="pjh"></div>
+        <div class="alloc ok" id="ptotl" data-fixed="${r2(num(p.fines) + num(p.trips))}" data-was="${r2(num(p.shares) + num(p.jamii) + num(p.repay) + num(p.erepay) + num(p.fines) + num(p.trips))}"></div>`}
       <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note" value="${esc(p.note || "")}"></div>`,
     (f) => {
       if (num(f.get("shares")) % S.settings.minShare) { toast("Hisa goes in steps of " + money(S.settings.minShare)); return false; }
       Object.assign(p, { date: f.get("date") || p.date, shares: num(f.get("shares")), jamii: num(f.get("jamii")), repay: num(f.get("repay")), erepay: num(f.get("erepay")), note: String(f.get("note") || "").trim(), edited: today() });
+      // Months this payment also covered, added while editing
+      const ahead = [...document.querySelectorAll("#pah .ahead")].map((r) => { const o = { month: r.dataset.ym }; r.querySelectorAll("input").forEach((x) => (o[x.dataset.k] = num(x.value))); return o; }).filter((o) => o.shares || o.jamii || o.repay);
+      if (ahead.some((o) => num(o.shares) % S.settings.minShare)) { toast("Hisa goes in steps of " + money(S.settings.minShare)); return false; }
+      if (ahead.length) saveSplitMonths({ memberId: mid, date: p.date, note: p.note, jamii: 0, ahead }, mt.month, ahead.map((o) => o.month).sort()[0]);
       const to = f.get("month") || mt.month;
       if (to !== mt.month) {
         // Move the payment to the month it was really for
@@ -932,6 +938,38 @@
       if (p.tripPayIds) S.eventPays = S.eventPays.filter((x) => !p.tripPayIds.includes(x.id));
       e.pays.splice(i, 1); rebuildEntry(mt, mid); save(); render();
     });
+    if (!isRO()) bindAheadOnly(mid, mt.month);
+  }
+  // The pay-ahead blocks on their own, for the edit payment form
+  function bindAheadOnly(mid, ym) {
+    const $ = (i) => document.getElementById(i), s = S.settings, L = normalLoan(mid);
+    const had = (m) => { const mt = S.months.find((x) => x.month === m), ex = mt && mt.entries[mid]; return { shares: ex ? num(ex.shares) : 0, jamii: ex ? num(ex.jamii) : 0, repay: ex ? num(ex.repay) : 0 }; };
+    const note = (h) => { const t = [h.shares ? "hisa " + money(h.shares) : "", h.jamii ? "Jamii " + money(h.jamii) : "", h.repay ? "loan " + money(h.repay) : ""].filter(Boolean).join(", "); return t ? "Already paid for this month: " + t : "Nothing paid yet for this month"; };
+    const hint = () => { const rows = [...document.querySelectorAll("#pah .ahead")]; if (!rows.length) { $("pjh").textContent = ""; return; }
+      const jt = rows.reduce((a, r) => a + num(r.querySelector("[data-k=jamii]").value), 0), plan = jamiiPlan(mid, rows[0].dataset.ym, jt);
+      $("pjh").textContent = plan.length > 1 ? "Jamii covers " + plan.map((x) => monthShort(x.ym) + " " + x.ym.slice(2, 4)).join(", ") : ""; };
+    // Running total so the treasurer can see the payment still adds up after moving part of it
+    const total = () => {
+      const el = $("ptotl"); if (!el) return; const f = el.closest("form"), g = (n) => num((f.querySelector(`[name=${n}]`) || {}).value);
+      const now = r2(g("shares") + g("jamii") + g("repay") + g("erepay") + num(el.dataset.fixed) + [...document.querySelectorAll("#pah input")].reduce((a, x) => a + num(x.value), 0)), was = num(el.dataset.was);
+      el.innerHTML = Math.abs(now - was) < 0.01 ? `Still adds up to ${money(was)}` : `This payment now comes to <b>${money(now)}</b> (it was ${money(was)})`;
+      el.className = "alloc " + (Math.abs(now - was) < 0.01 ? "ok" : "off");
+    };
+    setTimeout(() => { const f = $("ptotl") && $("ptotl").closest("form"); if (f) f.querySelectorAll("input[type=number]").forEach((x) => x.addEventListener("input", total)); total(); }, 0);
+    const relabel = () => { let m = ym; document.querySelectorAll("#pah .ahead").forEach((r) => { m = nextMonth(m); r.dataset.ym = m; r.querySelector("b").textContent = monthLabel(m); r.querySelector(".hint").textContent = note(had(m)); }); hint(); };
+    $("padd").onclick = () => {
+      const last = [...document.querySelectorAll("#pah .ahead")].pop(), m = nextMonth(last ? last.dataset.ym : ym), h = had(m);
+      const usual = Math.min(s.maxShare, Math.max(s.minShare, Math.floor((lastShares(mid) || s.minShare) / s.minShare) * s.minShare));
+      $("pah").insertAdjacentHTML("beforeend", `<div class="ahead" data-ym="${m}"><div class="ahead-h"><b>${monthLabel(m)}</b><button type="button" class="icon-btn sm" data-rm aria-label="Remove">×</button></div>
+        <div class="hint" style="margin:-2px 0 8px">${note(h)}</div>
+        <div class="grid${L ? 3 : 2}"><div class="field"><label>Hisa</label><input type="number" inputmode="numeric" data-k="shares" value="${h.shares ? 0 : usual}" min="0"></div>
+        <div class="field"><label>Jamii</label><input type="number" inputmode="numeric" data-k="jamii" value="${Math.max(0, s.jamiiFee - h.jamii)}" min="0"></div>
+        ${L ? `<div class="field"><label>Loan</label><input type="number" inputmode="numeric" data-k="repay" value="${h.repay ? 0 : r2(L.instalment)}" min="0"></div>` : ""}</div></div>`);
+      const row = [...document.querySelectorAll("#pah .ahead")].pop();
+      row.querySelectorAll("input").forEach((x) => (x.oninput = () => { hint(); total(); }));
+      row.querySelector("[data-rm]").onclick = () => { row.remove(); relabel(); total(); };
+      hint(); total();
+    };
   }
   function editRepayForm(rid) {
     const r = S.repayments.find((x) => x.id === rid); if (!r) return;
@@ -1103,9 +1141,9 @@
   const monthRec = (ym) => { let mt = S.months.find((m) => m.month === ym); if (!mt) { mt = { id: uid(), month: ym, date: monthEnd(ym), entries: {}, bank: "", notes: "" }; S.months.push(mt); } return mt; };
   const entryOf = (mt, id) => mt.entries[id] || (mt.entries[id] = { shares: 0, jamii: 0, repay: 0, erepay: 0, fine: 0 });
   // Jamii spread over months and the months paid ahead; returns the main month's record
-  function saveSplitMonths(v, month) {
+  function saveSplitMonths(v, month, jamiiFrom) {
     const id = v.memberId, main = monthRec(month); entryOf(main, id);
-    const plan = jamiiPlan(id, month, v.jamii + v.ahead.reduce((a, o) => a + num(o.jamii), 0));
+    const plan = jamiiPlan(id, jamiiFrom || month, v.jamii + v.ahead.reduce((a, o) => a + num(o.jamii), 0));
     const extra = {}; // ym -> parts for months other than the main one
     for (const x of plan) { if (x.ym === month) { v.jamiiHere = x.amt; main.entries[id].jamii += x.amt; } else (extra[x.ym] = extra[x.ym] || { jamii: 0, shares: 0, repay: 0 }).jamii += x.amt; }
     v.jamiiHere = v.jamiiHere || 0;
