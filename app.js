@@ -97,7 +97,9 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const num = (v) => { const n = parseFloat(String(v ?? "").replace(/,/g, "")); return isFinite(n) ? n : 0; };
-  const fmt = (n) => Math.round(n).toLocaleString("en-US");
+  // Every amount shows two decimal places
+  const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  const fmt = (n) => r2(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const money = (n) => "TSh " + fmt(n);
   const short = (n) => { const a = Math.abs(n); return a >= 1e6 ? (n / 1e6).toFixed(a >= 1e8 ? 0 : 1).replace(/\.0$/, "") + "M" : a >= 1e3 ? Math.round(n / 1e3) + "k" : fmt(n); };
   function fdate(s) { if (!s) return ""; try { return new Date(s + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); } catch (e) { return s; } }
@@ -486,7 +488,7 @@
       requestAnimationFrame(step);
     });
   }
-  const bigMoney = (n) => `<small>TSh</small><span data-count="${Math.round(n)}">${fmt(n)}</span>`;
+  const bigMoney = (n) => `<small>TSh</small><span data-count="${r2(n)}">${fmt(n)}</span>`;
   const topbar = (title, back, right = "") => `<div class="topbar">${back ? `<a class="icon-btn" href="#/${back}" aria-label="Back">${ic("back")}</a>` : ""}<h1>${esc(title)}</h1>${right}</div>`;
   const empty = (msg, icon = "heart") => `<div class="empty">${ic(icon)}<div>${msg}</div></div>`;
   function styledName(n) { const w = String(n || "").trim().split(/\s+/); if (w.length < 2) return esc(n); return esc(w.slice(0, -1).join(" ")) + " <em>" + esc(w[w.length - 1]) + "</em>"; }
@@ -623,8 +625,8 @@
       </div>
       <div class="stats">
         <div class="stat"><div class="ic">${ic("users")}</div><small>Members</small><b>${active.length}</b></div>
-        <div class="stat"><div class="ic">${ic("piggy")}</div><small>Contributions</small><b>${short(g.contributions)}</b></div>
-        <div class="stat"><div class="ic">${ic("bolt")}</div><small>Interest earned</small><b>${short(g.interestAll)}</b></div>
+        <div class="stat"><div class="ic">${ic("piggy")}</div><small>Contributions</small><b>${money(g.contributions)}</b></div>
+        <div class="stat"><div class="ic">${ic("bolt")}</div><small>Interest earned</small><b>${money(g.interestAll)}</b></div>
         <div class="stat p"><div class="ic">${ic("alert")}</div><small>Unpaid fines</small><b>${money(g.unpaidFines)}</b></div>
       </div>
       ${isAdmin() && CLAIMS.filter((c) => c.status === "pending").length ? `<a class="card ytd-card" href="#/claims"><div><div class="eyebrow">Members' payments</div><b>${CLAIMS.filter((c) => c.status === "pending").length} to confirm</b></div>${ic("chev")}</a>` : ""}
@@ -736,8 +738,8 @@
     const x = monthTotals(mt);
     return `<a class="row" href="#/month/${mt.id}">${dblock(mt.month)}<div class="main"><div class="title">${monthLabel(mt.month)}</div>
       <div class="meta">${x.n} of ${activeCount()} paid hisa${mt.closed ? " · closed" : ""}</div>
-      <div class="figs"><span>Hisa <b>${short(x.shares)}</b></span><span>Jamii <b>${short(x.jamii)}</b></span><span>Loans <b>${short(x.repay)}</b></span></div></div>
-      <div class="end">${short(x.total)}<small>received</small></div></a>`;
+      <div class="figs"><span>Hisa <b>${fmt(x.shares)}</b></span><span>Jamii <b>${fmt(x.jamii)}</b></span><span>Loans <b>${fmt(x.repay)}</b></span></div></div>
+      <div class="end">${money(x.total)}<small>received</small></div></a>`;
   }
   function currentYm() {
     const t = today().slice(0, 7), first = nextMonth(S.settings.openingDate.slice(0, 7));
@@ -961,7 +963,7 @@
     const lastYm = () => { const r = [...document.querySelectorAll("#pah .ahead")].pop(); return r ? r.dataset.ym : ($("pmo").value || ym); };
     const addAhead = (vals) => {
       if (!ctx) return; const m = nextMonth(lastYm()), hasLoan = !!normalLoan(ctx.id), L = normalLoan(ctx.id);
-      const v = vals || { shares: Math.min(s.maxShare, Math.max(s.minShare, Math.floor((lastShares(ctx.id) || s.minShare) / s.minShare) * s.minShare)), jamii: s.jamiiFee, repay: hasLoan ? Math.round(L.instalment) : 0 };
+      const v = vals || { shares: Math.min(s.maxShare, Math.max(s.minShare, Math.floor((lastShares(ctx.id) || s.minShare) / s.minShare) * s.minShare)), jamii: s.jamiiFee, repay: hasLoan ? r2(L.instalment) : 0 };
       $("pah").insertAdjacentHTML("beforeend", `<div class="ahead" data-ym="${m}"><div class="ahead-h"><b>${monthLabel(m)}</b><button type="button" class="icon-btn sm" data-rm aria-label="Remove">×</button></div>
         <div class="grid${hasLoan ? 3 : 2}"><div class="field"><label>Hisa</label><input type="number" inputmode="numeric" data-k="shares" value="${num(v.shares)}" min="0"></div>
         <div class="field"><label>Jamii</label><input type="number" inputmode="numeric" data-k="jamii" value="${num(v.jamii)}" min="0"></div>
@@ -1008,7 +1010,7 @@
     // Spread the total: Jamii, loan, emergency loan, her usual hisa, fines, trips, and whatever is left goes to hisa
     const auto = () => {
       if (!ctx) return; const d = ctx.d; let t = num($("ptot").value); if (t <= 0) { toast("Enter the total first"); return; }
-      const take = (want) => { const x = Math.max(0, Math.min(t, Math.round(want))); t -= x; return x; };
+      const take = (want) => { const x = r2(Math.max(0, Math.min(t, want))); t = r2(t - x); return x; };
       $("pjm").value = d.jamii ? 0 : take(s.jamiiFee);
       $("prp").value = d.normal ? take(d.normal.amount - d.normal.paid) : 0;
       $("per").value = d.emerg ? take(d.emerg.amount - d.emerg.paid) : 0;
@@ -1051,11 +1053,11 @@
   }
   // Jamii is a fixed amount a month: whatever is more than a month needs fills the following months
   function jamiiPlan(mid, startYm, amount) {
-    const fee = S.settings.jamiiFee, out = []; let left = Math.round(amount), ym = startYm, guard = 0;
+    const fee = S.settings.jamiiFee, out = []; let left = r2(amount), ym = startYm, guard = 0;
     while (left >= 1 && guard++ < 60) {
       const mt = S.months.find((m) => m.month === ym), have = mt && mt.entries[mid] ? num(mt.entries[mid].jamii) : 0;
       const need = Math.max(0, fee - have);
-      if (need > 0) { const a = Math.min(need, left); out.push({ ym, amt: a }); left -= a; }
+      if (need > 0) { const a = r2(Math.min(need, left)); out.push({ ym, amt: a }); left = r2(left - a); }
       ym = nextMonth(ym);
     }
     return out;
@@ -1381,7 +1383,7 @@
       const months = type === "emergency" ? s.emergMonths : Math.max(1, num(f.get("months")));
       const rate = type === "emergency" ? s.emergRate : num(f.get("rate"));
       const inst = type === "emergency" ? (amount * (1 + rate / 100)) / months : pmt(amount, rate, months);
-      const loan = { id: uid(), memberId: mid, type, amount, months, rate, instalment: Math.round(inst), date: f.get("date") || today(), note: String(f.get("note") || "").trim() };
+      const loan = { id: uid(), memberId: mid, type, amount, months, rate, instalment: r2(inst), date: f.get("date") || today(), note: String(f.get("note") || "").trim() };
       // Money that goes straight from the new loan to her old loans never leaves the bank
       const offs = [...document.querySelectorAll("#lofl input")].map((x) => ({ id: x.dataset.loan, a: num(x.value), max: num(x.dataset.max) })).filter((x) => x.a > 0);
       const offTot = offs.reduce((a, x) => a + x.a, 0);
@@ -1474,7 +1476,7 @@
   function repayForm(loanId) {
     const l = S.loans.find((x) => x.id === loanId), L = ledger(l);
     openSheet("Record a repayment", `<div class="note">${esc(mname(l.memberId))} · ${l.type === "emergency" ? "owes" : "balance"} <b>${money(l.type === "emergency" ? L.owed : L.balance)}</b></div>
-      <div class="grid2"><div class="field"><label>Amount</label><input type="number" inputmode="numeric" name="amount" value="${Math.round(l.instalment)}" required></div>
+      <div class="grid2"><div class="field"><label>Amount</label><input type="number" inputmode="numeric" name="amount" value="${r2(l.instalment)}" required></div>
       <div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>
       <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note"></div>`,
     (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.repayments.push({ id: uid(), loanId, amount: a, date: f.get("date") || today(), note: String(f.get("note") || "").trim() }); save(); toast("Saved"); render(); });
@@ -1627,7 +1629,7 @@
       <div class="stats"><div class="stat"><div class="ic">${ic("bolt")}</div><small>Bank interest</small><b>${money(g.bankInt)}</b></div>
       <div class="stat p"><div class="ic">${ic("bank")}</div><small>Bank charges</small><b>${money(g.bankChg)}</b></div>
       <div class="stat p"><div class="ic">${ic("doc")}</div><small>Expenses</small><b>${money(g.expenses)}</b></div>
-      <div class="stat"><div class="ic">${ic("piggy")}</div><small>Bank balance</small><b>${short(g.bank)}</b></div></div>
+      <div class="stat"><div class="ic">${ic("piggy")}</div><small>Bank balance</small><b>${money(g.bank)}</b></div></div>
       <button class="btn block" data-act="addTxn" style="margin-bottom:16px">${ic("plus")}Add an entry</button>
       ${list.length ? `<div class="list">${list.map(txnRow).join("")}</div>` : empty("Add bank interest, charges and group spending here so the bank balance stays right.", "bank")}`;
   }
@@ -1772,7 +1774,7 @@
       </div>`;
   }
   async function excelGeneral(ym) {
-    const XLSX = await loadXLSX(), R = generalData(ym), g = R.g, r0 = Math.round, wb = XLSX.utils.book_new();
+    const XLSX = await loadXLSX(), R = generalData(ym), g = R.g, r0 = r2, wb = XLSX.utils.book_new();
     const mlabels = R.months.map((x) => monthShort(x) + "-" + x.slice(2, 4));
     const title = [[S.settings.groupName.toUpperCase() + " - GENERAL REPORT AS AT " + fdate(R.upto).toUpperCase()], []];
     const add = (rows, name, widths) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws["!cols"] = widths; XLSX.utils.book_append_sheet(wb, ws, name); };
@@ -1868,7 +1870,7 @@
       </div>`;
   }
   async function excelSchedule(ym) {
-    const XLSX = await loadXLSX(), R = scheduleData(ym), r0 = Math.round, wb = XLSX.utils.book_new(), used = {};
+    const XLSX = await loadXLSX(), R = scheduleData(ym), r0 = r2, wb = XLSX.utils.book_new(), used = {};
     const add = (rows, name, widths) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws["!cols"] = widths; XLSX.utils.book_append_sheet(wb, ws, name); };
     const normal = R.loans.filter((x) => x.l.type !== "emergency"), emerg = R.loans.filter((x) => x.l.type === "emergency");
     add([["Summary of outstanding loans as at " + fdate(R.upto)], ["S/N", "Name", "Principal & interest", "", "Principal only"]].concat(
@@ -1963,7 +1965,7 @@
       </div>`;
   }
   async function excelYtd() {
-    const XLSX = await loadXLSX(), Y = ytdData(), F = Y.flows, r0 = Math.round, wb = XLSX.utils.book_new();
+    const XLSX = await loadXLSX(), Y = ytdData(), F = Y.flows, r0 = r2, wb = XLSX.utils.book_new();
     const head = [[S.settings.groupName.toUpperCase() + " - YEAR TO DATE " + fdate(Y.from).toUpperCase() + " TO " + fdate(Y.to).toUpperCase()], []];
     const m = head.concat([["S/N", "Name", "Hisa", "Jamii", "Loan repaid", "Interest paid", "Fines paid", "Total contributions", "Loan balance"]], Y.members.map((x) => [x.n, x.m.name, r0(x.shares), r0(x.jamii), r0(x.repaid), r0(x.interest), r0(x.fines), r0(x.total), r0(x.principal)]));
     const s = (k) => r0(Y.members.reduce((a, x) => a + x[k], 0));
@@ -1975,8 +1977,14 @@
     const ws3 = XLSX.utils.aoa_to_sheet(f); ws3["!cols"] = [{ wch: 32 }, { wch: 18 }]; XLSX.utils.book_append_sheet(wb, ws3, "Funds");
     XLSX.writeFile(wb, `${S.settings.groupName.replace(/\W+/g, "-")}-year-to-date-${Y.to}.xlsx`);
   }
+  // Money cells in every Excel file show two decimal places (counts like S/N and periods stay whole)
+  function money2(X) {
+    if (X.__m2) return X; const orig = X.utils.aoa_to_sheet;
+    X.utils.aoa_to_sheet = (rows, o) => { const ws = orig(rows, o); for (const k in ws) { const c = ws[k]; if (k[0] !== "!" && c && c.t === "n" && !c.z && (Math.abs(c.v) >= 1000 || !Number.isInteger(c.v))) c.z = "#,##0.00"; } return ws; };
+    X.__m2 = true; return X;
+  }
   function loadXLSX() {
-    return new Promise((res, rej) => { if (window.XLSX) return res(window.XLSX); const s = document.createElement("script"); s.src = "vendor/xlsx.full.min.js"; s.onload = () => res(window.XLSX); s.onerror = rej; document.head.appendChild(s); });
+    return new Promise((res, rej) => { if (window.XLSX) return res(money2(window.XLSX)); const s = document.createElement("script"); s.src = "vendor/xlsx.full.min.js"; s.onload = () => res(money2(window.XLSX)); s.onerror = rej; document.head.appendChild(s); });
   }
   /* ================= Trips & events ================= */
   function eventSums(ev) {
@@ -1988,7 +1996,7 @@
     const list = [...S.events].sort((a, b) => b.date.localeCompare(a.date));
     return topbar("Trips & events", "more", `<button class="icon-btn" data-act="addEvent" aria-label="Add">${ic("plus")}</button>`) +
       `<button class="btn block" data-act="addEvent" style="margin-bottom:16px">${ic("plus")}New trip or event</button>` +
-      (list.length ? `<div class="list">${list.map((ev) => { const x = eventSums(ev); return `<a class="row" href="#/event/${ev.id}">${dblock(ev.date.slice(0, 7))}<div class="main"><div class="title">${esc(ev.name)}</div><div class="meta">Paid from ${ev.fund === "jamii" ? "Jamii" : "main fund"}${x.collected ? " · members paid " + short(x.collected) : ""}</div></div>${(() => { const left = eventOwedRows(ev).reduce((a, r) => a + r.left, 0); return left >= 1 ? `<div class="end"><span class="bad-t">${money(left)}</span><small>to pay</small></div>` : `<div class="end">${money(x.cost)}<small>cost</small></div>`; })()}</a>`; }).join("")}</div>`
+      (list.length ? `<div class="list">${list.map((ev) => { const x = eventSums(ev); return `<a class="row" href="#/event/${ev.id}">${dblock(ev.date.slice(0, 7))}<div class="main"><div class="title">${esc(ev.name)}</div><div class="meta">Paid from ${ev.fund === "jamii" ? "Jamii" : "main fund"}${x.collected ? " · members paid " + money(x.collected) : ""}</div></div>${(() => { const left = eventOwedRows(ev).reduce((a, r) => a + r.left, 0); return left >= 1 ? `<div class="end"><span class="bad-t">${money(left)}</span><small>to pay</small></div>` : `<div class="end">${money(x.cost)}<small>cost</small></div>`; })()}</a>`; }).join("")}</div>`
         : empty("Record trips, the AGM and other group spending here. Members' own payments towards a trip can be tracked too.", "cal"));
   }
   // Money members owe back to the group for a trip (kept on the trip, not on members' profiles)
@@ -2150,7 +2158,7 @@
   }
   async function excelProfit(id) {
     const XLSX = await loadXLSX(); const P = id === "preview" ? profitCalc(PF.from, PF.to, PF.other) : S.profits.find((x) => x.id === id);
-    const r0 = Math.round;
+    const r0 = r2;
     const rows = [[S.settings.groupName.toUpperCase() + " - PROFIT SHARE " + fdate(P.from).toUpperCase() + " TO " + fdate(P.to).toUpperCase()], [],
       ["Interest on loans", r0(P.interest)], ["Bank interest less charges", r0(P.bankNet)], ["Group expenses", -r0(P.exp)], ["Profit to share", r0(P.profit)], [],
       ["S/N", "Name", "Contributions (excl. fines)", "Share %", "Profit share", "Unpaid fines", "Other deductions", "To be paid"]];
