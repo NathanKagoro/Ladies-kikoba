@@ -554,3 +554,6 @@ input.mini { width: 130px; padding: 8px 10px; border-radius: 10px; border: 1.5px
 .ahead-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; color: var(--blue-d); }
 #padd { margin: 4px 0 8px; }
 .off-row { background: var(--blue-l); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; } .off-row .kv { gap: 8px; margin-top: 6px; } .off-row .meta { color: var(--blue-d); }
+/* No up/down arrows on number boxes */
+input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
