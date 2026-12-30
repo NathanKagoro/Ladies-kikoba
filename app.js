@@ -904,7 +904,8 @@
     const d = monthDue(mid, mt), hasN = d.normal || num(p.repay), hasE = d.emerg || num(p.erepay);
     const fld = (n, l, v) => `<div class="field"><label>${l}</label><input type="number" inputmode="numeric" name="${n}" value="${Math.round(num(v) * 100) / 100}" min="0"></div>`;
     openSheet(isRO() ? "Payment" : "Edit payment", `<div class="note">${esc(mname(mid))} · ${monthLabel(mt.month)}</div>
-      <div class="field"><label>Date received</label><input type="date" name="date" value="${p.date || mt.date}"></div>
+      <div class="grid2"><div class="field"><label>For month</label><input type="month" name="month" value="${mt.month}" min="${nextMonth(S.settings.openingDate.slice(0, 7))}"></div>
+      <div class="field"><label>Date received</label><input type="date" name="date" value="${p.date || mt.date}"></div></div>
       <div class="grid2">${fld("shares", "Hisa", p.shares)}${fld("jamii", "Jamii", p.jamii)}</div>
       ${hasN || hasE ? `<div class="grid2">${hasN ? fld("repay", "Loan repayment", p.repay) : ""}${hasE ? fld("erepay", "Emergency loan", p.erepay) : ""}</div>` : ""}
       ${p.fines || p.trips ? `<div class="note">${[p.fines ? "Fines paid " + money(p.fines) : "", p.trips ? "Trip " + money(p.trips) : ""].filter(Boolean).join(" · ")}. Deleting this payment undoes these too.</div>` : ""}
@@ -912,6 +913,15 @@
     (f) => {
       if (num(f.get("shares")) % S.settings.minShare) { toast("Hisa goes in steps of " + money(S.settings.minShare)); return false; }
       Object.assign(p, { date: f.get("date") || p.date, shares: num(f.get("shares")), jamii: num(f.get("jamii")), repay: num(f.get("repay")), erepay: num(f.get("erepay")), note: String(f.get("note") || "").trim(), edited: today() });
+      const to = f.get("month") || mt.month;
+      if (to !== mt.month) {
+        // Move the payment to the month it was really for
+        const tm = S.months.find((m) => m.month === to), have = tm && tm.entries[mid] ? num(tm.entries[mid].shares) : 0;
+        if (have + num(p.shares) > S.settings.maxShare) { toast(`Hisa for ${monthLabel(to)} would be more than ${money(S.settings.maxShare)}`); return false; }
+        e.pays.splice(i, 1); rebuildEntry(mt, mid);
+        const target = monthRec(to), te = entryOf(target, mid); ensurePays(te, target).push(p); rebuildEntry(target, mid);
+        save(); toast("Moved to " + monthLabel(to)); render(); return;
+      }
       rebuildEntry(mt, mid); save(); toast("Payment updated"); render();
     }, () => {
       // Deleting the payment also undoes the fines and trip payments it covered
@@ -964,11 +974,21 @@
     };
     const sum = () => { const p = parts(); return p.shares + p.jamii + p.repay + p.erepay + p.fines + p.trips + p.ahead; };
     // Months paid ahead: one block per month after the main one
+    const paidFor = (m) => {
+      const mt = S.months.find((x) => x.month === m), ex = mt && ctx && mt.entries[ctx.id] ? mt.entries[ctx.id] : null;
+      const had = { shares: ex ? num(ex.shares) : 0, jamii: ex ? num(ex.jamii) : 0, repay: ex ? num(ex.repay) : 0 };
+      const t = [had.shares ? "hisa " + money(had.shares) : "", had.jamii ? "Jamii " + money(had.jamii) : "", had.repay ? "loan " + money(had.repay) : ""].filter(Boolean).join(", ");
+      return { had, note: t ? "Already paid for this month: " + t : "Nothing paid yet for this month" };
+    };
     const lastYm = () => { const r = [...document.querySelectorAll("#pah .ahead")].pop(); return r ? r.dataset.ym : ($("pmo").value || ym); };
     const addAhead = (vals) => {
       if (!ctx) return; const m = nextMonth(lastYm()), hasLoan = !!normalLoan(ctx.id), L = normalLoan(ctx.id);
-      const v = vals || { shares: Math.min(s.maxShare, Math.max(s.minShare, Math.floor((lastShares(ctx.id) || s.minShare) / s.minShare) * s.minShare)), jamii: s.jamiiFee, repay: hasLoan ? r2(L.instalment) : 0 };
+      const { had, note: paidNote } = paidFor(m);
+      const usual = Math.min(s.maxShare, Math.max(s.minShare, Math.floor((lastShares(ctx.id) || s.minShare) / s.minShare) * s.minShare));
+      const v = vals || { shares: had.shares ? 0 : usual, jamii: Math.max(0, s.jamiiFee - had.jamii), repay: hasLoan && !had.repay ? r2(L.instalment) : 0 };
+
       $("pah").insertAdjacentHTML("beforeend", `<div class="ahead" data-ym="${m}"><div class="ahead-h"><b>${monthLabel(m)}</b><button type="button" class="icon-btn sm" data-rm aria-label="Remove">×</button></div>
+        <div class="hint" style="margin:-2px 0 8px">${paidNote}</div>
         <div class="grid${hasLoan ? 3 : 2}"><div class="field"><label>Hisa</label><input type="number" inputmode="numeric" data-k="shares" value="${num(v.shares)}" min="0"></div>
         <div class="field"><label>Jamii</label><input type="number" inputmode="numeric" data-k="jamii" value="${num(v.jamii)}" min="0"></div>
         ${hasLoan ? `<div class="field"><label>Loan</label><input type="number" inputmode="numeric" data-k="repay" value="${num(v.repay)}" min="0"></div>` : ""}</div></div>`);
@@ -977,7 +997,7 @@
       row.querySelector("[data-rm]").onclick = () => { row.remove(); relabel(); paint(); };
       paint();
     };
-    const relabel = () => { let m = $("pmo").value || ym; document.querySelectorAll("#pah .ahead").forEach((r) => { m = nextMonth(m); r.dataset.ym = m; r.querySelector("b").textContent = monthLabel(m); }); };
+    const relabel = () => { let m = $("pmo").value || ym; document.querySelectorAll("#pah .ahead").forEach((r) => { m = nextMonth(m); r.dataset.ym = m; r.querySelector("b").textContent = monthLabel(m); r.querySelector(".hint").textContent = paidFor(m).note; }); };
     const paint = () => {
       document.querySelectorAll(".sheet [data-q]").forEach((b) => b.classList.toggle("on", Number(b.dataset.q) === num($("psh").value)));
       document.querySelectorAll(".sheet [data-j]").forEach((b) => b.classList.toggle("on", Number(b.dataset.j) === num($("pjm").value)));
