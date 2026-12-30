@@ -498,6 +498,10 @@
   /* ================= Welcome, setup, auth, lock ================= */
   const logo = `<svg class="logo" viewBox="0 0 120 120"><rect width="120" height="120" rx="32" fill="#fde6ef"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#e2337a" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#e2337a"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#1f3a5f" stroke-width="5" stroke-linecap="round"/></svg>`;
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+  // Every number box takes cents, including ones added after a form opens
+  const anyStep = (root) => root.querySelectorAll("input[type=number]").forEach((x) => { if (x.step !== "any") x.step = "any"; });
+  document.addEventListener("focusin", (e) => { if (e.target instanceof HTMLInputElement && e.target.type === "number") e.target.step = "any"; });
+  new MutationObserver(() => anyStep(document)).observe(document.body, { childList: true, subtree: true });
   // Scrolling over a number box or pressing the arrow keys must never change an amount
   document.addEventListener("wheel", (e) => { if (e.target instanceof HTMLInputElement && e.target.type === "number" && document.activeElement === e.target) e.target.blur(); }, { passive: true });
   document.addEventListener("keydown", (e) => { if ((e.key === "ArrowUp" || e.key === "ArrowDown") && e.target instanceof HTMLInputElement && e.target.type === "number") e.preventDefault(); });
@@ -1216,7 +1220,7 @@
       const cleared = existing ? S.fines.some((f) => f.memberId === m.id && f.paidMonth === existing.id) : false;
       return `<div class="mrow" data-id="${m.id}">
         <div class="head"><div class="avatar">${esc(initials(m.name))}</div><div class="main"><div class="title">${esc(m.name)}</div></div><div class="mtotal" data-mt></div></div>
-        <div class="mline"><span>Hisa</span><input type="number" inputmode="numeric" data-f="shares" value="${num(e.shares)}" step="100000" min="0"></div>
+        <div class="mline"><span>Hisa</span><input type="number" inputmode="numeric" data-f="shares" value="${num(e.shares)}" step="any" min="0"></div>
         <div class="chips">${[200000, 400000, 1000000, 2000000].map((v) => `<button type="button" data-q="${v}">${short(v)}</button>`).join("")}<button type="button" data-q="0">None</button></div>
         <div class="mline"><span>Jamii ${short(S.settings.jamiiFee)}</span><label class="toggle"><input type="checkbox" data-jamii ${num(e.jamii) ? "checked" : ""}><span></span></label></div>
         ${L.normal ? `<div class="mline"><span>Loan repayment<small>Instalment ${money(L.normal.due)}</small></span><input type="number" inputmode="numeric" data-f="repay" value="${num(e.repay)}"></div>` : ""}
@@ -1372,7 +1376,7 @@
       <div class="grid2"><div class="field"><label>Amount</label><input type="number" inputmode="numeric" name="amount" id="la" required min="1"></div>
       <div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>
       <div class="grid2" id="lterms"><div class="field"><label>Months</label><input type="number" name="months" id="lmo" value="${s.loanMonths}" min="1" max="60"></div>
-      <div class="field"><label>Interest % a year</label><input type="number" name="rate" id="lr" value="${s.loanRate}" step="0.5"></div></div>
+      <div class="field"><label>Interest % a year</label><input type="number" name="rate" id="lr" value="${s.loanRate}" step="any"></div></div>
       <div class="field" id="loff" hidden><label>Use part of this loan to pay off her old loans</label><div id="lofl"></div></div>
       <div class="note pink" id="lsum"></div>
       <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note" placeholder="e.g. school fees, approved at December meeting"></div><div class="err" id="lerr"></div>
@@ -1438,7 +1442,7 @@
       <div class="grid2"><div class="field"><label id="ebl">Principal balance</label><input type="number" name="balance" required></div>
       <div class="field" id="einst"><label>Monthly instalment</label><input type="number" name="inst" required></div></div>
       <div class="grid2"><div class="field"><label>Term (months)</label><input type="number" name="months" value="${s.loanMonths}"></div>
-      <div class="field"><label id="erl">Interest % a year (reducing)</label><input type="number" name="rate" value="${s.loanRate}" step="0.5"></div></div>
+      <div class="field"><label id="erl">Interest % a year (reducing)</label><input type="number" name="rate" value="${s.loanRate}" step="any"></div></div>
       <div class="note" id="enote" hidden>Emergency loans: ${s.emergRate}% flat on the amount borrowed, repaid in any amounts within ${s.emergMonths} months.</div>
       <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note"></div>`,
     (f) => {
@@ -2302,7 +2306,7 @@
     if (ro) { form.querySelectorAll("input,select,textarea").forEach((x) => (x.disabled = true)); form.onsubmit = (e) => e.preventDefault(); }
     form.querySelectorAll('input[type=number]:not([step])').forEach((x) => (x.step = "any")); // amounts can have cents
     bg.addEventListener("click", (e) => { if (e.target === bg || e.target.closest("[data-close]")) closeSheet(); });
-    form.onsubmit = (e) => { e.preventDefault(); if (!form.checkValidity()) { form.reportValidity(); return; } if (onSubmit(new FormData(form)) !== false) closeSheet(); };
+    form.onsubmit = (e) => { e.preventDefault(); anyStep(form); if (!form.checkValidity()) { form.reportValidity(); return; } if (onSubmit(new FormData(form)) !== false) closeSheet(); };
     if (onDelete) form.querySelector("[data-delete]").onclick = () => { if (confirm("Delete this? This cannot be undone.")) { closeSheet(); onDelete(); toast("Deleted"); } };
   }
   function closeSheet() { const r = document.getElementById("sheet-root"); if (r) r.innerHTML = ""; }
