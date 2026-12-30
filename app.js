@@ -496,6 +496,9 @@
   /* ================= Welcome, setup, auth, lock ================= */
   const logo = `<svg class="logo" viewBox="0 0 120 120"><rect width="120" height="120" rx="32" fill="#fde6ef"/><rect x="30" y="50" width="60" height="40" rx="9" fill="#fff"/><path d="M30 60h60" stroke="#e2337a" stroke-width="4"/><circle cx="60" cy="70" r="6" fill="#e2337a"/><path d="M42 50c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#1f3a5f" stroke-width="5" stroke-linecap="round"/></svg>`;
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+  // Scrolling over a number box or pressing the arrow keys must never change an amount
+  document.addEventListener("wheel", (e) => { if (e.target instanceof HTMLInputElement && e.target.type === "number" && document.activeElement === e.target) e.target.blur(); }, { passive: true });
+  document.addEventListener("keydown", (e) => { if ((e.key === "ArrowUp" || e.key === "ArrowDown") && e.target instanceof HTMLInputElement && e.target.type === "number") e.preventDefault(); });
 
   function viewWelcome() {
     const choice = (h, i, title) => `<button data-go="${h}"><span class="avatar">${ic(i)}</span><span><b>${title}</b></span>${ic("chev")}</button>`;
