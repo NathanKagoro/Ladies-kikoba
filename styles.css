@@ -549,3 +549,7 @@ body.ro a[href="#/settings"], body.ro a[href^="#/monthall"] { display: none !imp
 #ptl .kv { align-items: center; gap: 10px; }
 input.mini { width: 130px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); font: inherit; text-align: right; }
 [hidden] { display: none !important; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ahead { border: 1.5px solid var(--blue-l); background: var(--white); border-radius: 14px; padding: 10px 12px 2px; margin: 0 0 10px; }
+.ahead-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; color: var(--blue-d); }
+#padd { margin: 4px 0 8px; }

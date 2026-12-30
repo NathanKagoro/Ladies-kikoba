@@ -901,6 +901,7 @@
       ${p.fines || p.trips ? `<div class="note">${[p.fines ? "Fines paid " + money(p.fines) : "", p.trips ? "Trip " + money(p.trips) : ""].filter(Boolean).join(" · ")}. Deleting this payment undoes these too.</div>` : ""}
       <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note" value="${esc(p.note || "")}"></div>`,
     (f) => {
+      if (num(f.get("shares")) % S.settings.minShare) { toast("Hisa goes in steps of " + money(S.settings.minShare)); return false; }
       Object.assign(p, { date: f.get("date") || p.date, shares: num(f.get("shares")), jamii: num(f.get("jamii")), repay: num(f.get("repay")), erepay: num(f.get("erepay")), note: String(f.get("note") || "").trim(), edited: today() });
       rebuildEntry(mt, mid); save(); toast("Payment updated"); render();
     }, () => {
@@ -929,7 +930,7 @@
       <div class="field"><label>Total amount ${forClaim ? "paid" : "received"}</label><input type="number" inputmode="numeric" name="total" id="ptot" min="0" placeholder="e.g. 2,550,000" class="big-input"></div>
       <div class="split-head"><b>What it covers</b><button type="button" class="btn soft small" id="pauto">Fill in for me</button></div>
       <div class="note" id="pstat"></div>
-      <div class="field"><label>Hisa</label><input type="number" inputmode="numeric" name="shares" id="psh" value="0" min="0">
+      <div class="field"><label>Hisa <span class="muted">(in steps of ${short(S.settings.minShare)})</span></label><input type="number" inputmode="numeric" name="shares" id="psh" value="0" min="0">
         <div class="chips mt">${[200000, 400000, 1000000, 2000000].map((v) => `<button type="button" data-q="${v}">${short(v)}</button>`).join("")}</div></div>
       <div class="field"><label id="pjml">Jamii</label><input type="number" inputmode="numeric" name="jamii" id="pjm" value="0" min="0">
         <div class="chips mt"><button type="button" data-j="${S.settings.jamiiFee}">${short(S.settings.jamiiFee)}</button></div></div>
@@ -937,6 +938,9 @@
       <div class="field" id="pen"><label id="penl">Emergency loan repayment</label><input type="number" inputmode="numeric" name="erepay" id="per" value="0" min="0"></div>
       <div class="field" id="pfw"><label id="pfnl">Fines</label><input type="number" inputmode="numeric" name="fines" id="pfn" value="0" min="0"><div class="hint" id="pfh"></div></div>
       <div class="field" id="ptw"><label>Trips</label><div id="ptl"></div></div>
+      <div id="pah"></div>
+      <button type="button" class="btn ghost block" id="padd">${ic("plus")}Pay ahead for another month</button>
+      <div class="hint" id="pjh"></div>
       <div class="alloc" id="psum"></div>
       <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note" placeholder="${forClaim ? "e.g. M-Pesa reference, bank slip number" : "e.g. paid by M-Pesa"}"></div><div class="err" id="perr"></div>`;
   }
@@ -946,12 +950,33 @@
     const parts = () => {
       const fines = $("pfw").hidden ? 0 : num($("pfn").value);
       const trips = [...document.querySelectorAll("#ptl input")].reduce((a, x) => a + num(x.value), 0);
-      return { shares: num($("psh").value), jamii: num($("pjm").value), repay: $("pln").hidden ? 0 : num($("prp").value), erepay: $("pen").hidden ? 0 : num($("per").value), fines, trips };
+      const ahead = [...document.querySelectorAll("#pah .ahead input")].reduce((a, x) => a + num(x.value), 0);
+      return { shares: num($("psh").value), jamii: num($("pjm").value), repay: $("pln").hidden ? 0 : num($("prp").value), erepay: $("pen").hidden ? 0 : num($("per").value), fines, trips, ahead };
     };
-    const sum = () => { const p = parts(); return p.shares + p.jamii + p.repay + p.erepay + p.fines + p.trips; };
+    const sum = () => { const p = parts(); return p.shares + p.jamii + p.repay + p.erepay + p.fines + p.trips + p.ahead; };
+    // Months paid ahead: one block per month after the main one
+    const lastYm = () => { const r = [...document.querySelectorAll("#pah .ahead")].pop(); return r ? r.dataset.ym : ($("pmo").value || ym); };
+    const addAhead = (vals) => {
+      if (!ctx) return; const m = nextMonth(lastYm()), hasLoan = !!normalLoan(ctx.id), L = normalLoan(ctx.id);
+      const v = vals || { shares: Math.min(s.maxShare, Math.max(s.minShare, Math.floor((lastShares(ctx.id) || s.minShare) / s.minShare) * s.minShare)), jamii: s.jamiiFee, repay: hasLoan ? Math.round(L.instalment) : 0 };
+      $("pah").insertAdjacentHTML("beforeend", `<div class="ahead" data-ym="${m}"><div class="ahead-h"><b>${monthLabel(m)}</b><button type="button" class="icon-btn sm" data-rm aria-label="Remove">×</button></div>
+        <div class="grid${hasLoan ? 3 : 2}"><div class="field"><label>Hisa</label><input type="number" inputmode="numeric" data-k="shares" value="${num(v.shares)}" min="0"></div>
+        <div class="field"><label>Jamii</label><input type="number" inputmode="numeric" data-k="jamii" value="${num(v.jamii)}" min="0"></div>
+        ${hasLoan ? `<div class="field"><label>Loan</label><input type="number" inputmode="numeric" data-k="repay" value="${num(v.repay)}" min="0"></div>` : ""}</div></div>`);
+      const row = [...document.querySelectorAll("#pah .ahead")].pop();
+      row.querySelectorAll("input").forEach((x) => (x.oninput = paint));
+      row.querySelector("[data-rm]").onclick = () => { row.remove(); relabel(); paint(); };
+      paint();
+    };
+    const relabel = () => { let m = $("pmo").value || ym; document.querySelectorAll("#pah .ahead").forEach((r) => { m = nextMonth(m); r.dataset.ym = m; r.querySelector("b").textContent = monthLabel(m); }); };
     const paint = () => {
       document.querySelectorAll(".sheet [data-q]").forEach((b) => b.classList.toggle("on", Number(b.dataset.q) === num($("psh").value)));
       document.querySelectorAll(".sheet [data-j]").forEach((b) => b.classList.toggle("on", Number(b.dataset.j) === num($("pjm").value)));
+      if (ctx) {
+        const jt = num($("pjm").value) + [...document.querySelectorAll('#pah [data-k=jamii]')].reduce((a, x) => a + num(x.value), 0);
+        const plan = jamiiPlan(ctx.id, $("pmo").value || ym, jt);
+        $("pjh").textContent = plan.length > 1 ? "Jamii covers " + plan.map((x) => monthShort(x.ym) + " " + x.ym.slice(2, 4) + (x.amt < s.jamiiFee ? " (part)" : "")).join(", ") : "";
+      }
       const t = num($("ptot").value), a = sum(), left = t - a;
       $("psum").className = "alloc " + (t && Math.abs(left) >= 1 ? "off" : "ok");
       $("psum").innerHTML = t ? (Math.abs(left) < 1 ? `All ${money(t)} allocated` : left > 0 ? `<b>${money(left)}</b> still to allocate of ${money(t)}` : `<b>${money(-left)}</b> more than the ${money(t)} received`) : a ? `Total <b>${money(a)}</b>` : "Enter the total, then split it, or just fill in the parts";
@@ -962,7 +987,7 @@
       const d = monthDue(id, mt); ctx = { id, month, mt, d };
       const done = [d.shares ? "hisa " + money(d.shares) : "", d.jamii ? "Jamii " + money(d.jamii) : ""].filter(Boolean);
       $("pstat").textContent = done.length ? "Already paid for " + monthLabel(month) + ": " + done.join(", ") : "Nothing paid yet for " + monthLabel(month);
-      $("psh").value = 0; $("pjm").value = 0; $("prp").value = 0; $("per").value = 0; $("pfn").value = 0;
+      $("psh").value = 0; $("pjm").value = 0; $("prp").value = 0; $("per").value = 0; $("pfn").value = 0; $("pah").innerHTML = "";
       $("pjml").textContent = "Jamii" + (d.jamii ? " (paid for this month)" : " (" + money(s.jamiiFee) + " a month)");
       $("pln").hidden = !d.normal; $("pen").hidden = !d.emerg;
       if (d.normal) $("plnl").textContent = "Loan repayment (due " + money(Math.max(0, d.normal.amount - d.normal.paid)) + ")";
@@ -987,13 +1012,16 @@
       const hisa = d.shares ? 0 : take(lastShares(ctx.id) || s.minShare); // her usual hisa before fines, so she is not fined again
       $("pfn").value = $("pfw").hidden ? 0 : take(ctx.fineOwed || 0);
       document.querySelectorAll("#ptl input").forEach((x) => (x.value = take(num(x.dataset.left))));
-      $("psh").value = hisa + Math.max(0, Math.round(t)); t = 0;
+      // Hisa only goes in whole steps of 200,000 and up to the monthly maximum; anything else is left for you to place
+      const room = Math.max(0, s.maxShare - num(d.shares) - hisa), extra = Math.min(room, Math.floor(t / s.minShare) * s.minShare); t -= extra;
+      $("psh").value = hisa + extra;
       paint();
     };
     document.querySelectorAll(".sheet [data-q]").forEach((b) => (b.onclick = () => { $("psh").value = b.dataset.q; paint(); }));
     document.querySelectorAll(".sheet [data-j]").forEach((b) => (b.onclick = () => { $("pjm").value = b.dataset.j; paint(); }));
     ["psh", "pjm", "prp", "per", "ptot", "pfn"].forEach((k) => ($(k).oninput = paint));
     $("pauto").onclick = auto;
+    $("padd").onclick = () => addAhead();
     $("pm").onchange = upd; $("pmo").onchange = upd; upd();
     if (prefill) {
       const p = prefill;
@@ -1001,6 +1029,7 @@
       if (p.total) $("ptot").value = p.total;
       $("psh").value = num(p.shares); $("pjm").value = num(p.jamii); $("prp").value = num(p.repay); $("per").value = num(p.erepay);
       $("pfn").value = num(p.fines);
+      (p.ahead || []).forEach((a) => addAhead(a));
       document.querySelectorAll("#ptl input").forEach((x) => (x.value = num((p.trips || {})[x.dataset.ev])));
       if (p.auto) auto();
       paint();
@@ -1012,31 +1041,67 @@
       shares: num(f.get("shares")), jamii: num(f.get("jamii")), repay: document.getElementById("pln").hidden ? 0 : num(f.get("repay")), erepay: document.getElementById("pen").hidden ? 0 : num(f.get("erepay")), trips };
     v.finesAmt = document.getElementById("pfw").hidden ? 0 : num(f.get("fines"));
     v.tripsAmt = Object.values(trips).reduce((a, x) => a + x, 0);
-    v.sum = v.shares + v.jamii + v.repay + v.erepay + v.finesAmt + v.tripsAmt;
+    v.ahead = [...document.querySelectorAll("#pah .ahead")].map((r) => { const o = { month: r.dataset.ym }; r.querySelectorAll("input").forEach((x) => (o[x.dataset.k] = num(x.value))); return o; }).filter((o) => o.shares || o.jamii || o.repay);
+    v.aheadAmt = v.ahead.reduce((a, o) => a + num(o.shares) + num(o.jamii) + num(o.repay), 0);
+    v.sum = v.shares + v.jamii + v.repay + v.erepay + v.finesAmt + v.tripsAmt + v.aheadAmt;
     return v;
+  }
+  // Jamii is a fixed amount a month: whatever is more than a month needs fills the following months
+  function jamiiPlan(mid, startYm, amount) {
+    const fee = S.settings.jamiiFee, out = []; let left = Math.round(amount), ym = startYm, guard = 0;
+    while (left >= 1 && guard++ < 60) {
+      const mt = S.months.find((m) => m.month === ym), have = mt && mt.entries[mid] ? num(mt.entries[mid].jamii) : 0;
+      const need = Math.max(0, fee - have);
+      if (need > 0) { const a = Math.min(need, left); out.push({ ym, amt: a }); left -= a; }
+      ym = nextMonth(ym);
+    }
+    return out;
   }
   function splitProblem(v) {
     if (v.sum <= 0) return "Enter what the payment covers";
+    const step = S.settings.minShare, bad = [v.shares, ...v.ahead.map((a) => num(a.shares))].find((x) => x % step);
+    if (bad) return `Hisa goes in steps of ${money(step)} (${money(bad)} is not)`;
+    for (const [ym, sh] of [[v.month, v.shares], ...v.ahead.map((a) => [a.month, num(a.shares)])]) {
+      const mt = S.months.find((m) => m.month === ym), have = mt && mt.entries[v.memberId] ? num(mt.entries[v.memberId].shares) : 0;
+      if (sh && have + sh > S.settings.maxShare) return `Hisa for ${monthLabel(ym)} would be ${money(have + sh)}, more than the ${money(S.settings.maxShare)} a month maximum`;
+    }
     if (v.finesAmt > unpaidFinesOf(v.memberId) + 1) return "That is more than the " + money(unpaidFinesOf(v.memberId)) + " she owes in fines";
     if (v.total && Math.abs(v.total - v.sum) >= 1) return v.total > v.sum ? `${money(v.total - v.sum)} of the total is not allocated yet` : `The parts add up to ${money(v.sum - v.total)} more than the total`;
     return "";
+  }
+  const monthRec = (ym) => { let mt = S.months.find((m) => m.month === ym); if (!mt) { mt = { id: uid(), month: ym, date: monthEnd(ym), entries: {}, bank: "", notes: "" }; S.months.push(mt); } return mt; };
+  const entryOf = (mt, id) => mt.entries[id] || (mt.entries[id] = { shares: 0, jamii: 0, repay: 0, erepay: 0, fine: 0 });
+  // Jamii spread over months and the months paid ahead; returns the main month's record
+  function saveSplitMonths(v, month) {
+    const id = v.memberId, main = monthRec(month); entryOf(main, id);
+    const plan = jamiiPlan(id, month, v.jamii + v.ahead.reduce((a, o) => a + num(o.jamii), 0));
+    const extra = {}; // ym -> parts for months other than the main one
+    for (const x of plan) { if (x.ym === month) { v.jamiiHere = x.amt; main.entries[id].jamii += x.amt; } else (extra[x.ym] = extra[x.ym] || { jamii: 0, shares: 0, repay: 0 }).jamii += x.amt; }
+    v.jamiiHere = v.jamiiHere || 0;
+    for (const o of v.ahead) { const t = (extra[o.month] = extra[o.month] || { jamii: 0, shares: 0, repay: 0 }); t.shares += num(o.shares); t.repay += num(o.repay); }
+    const L = normalLoan(id);
+    for (const ym of Object.keys(extra).sort()) {
+      const x = extra[ym], mt = monthRec(ym), e = entryOf(mt, id);
+      e.shares += x.shares; e.jamii += x.jamii;
+      if (x.repay && L) { e.repay += x.repay; S.repayments.push({ id: uid(), loanId: L.id, date: v.date, amount: x.repay, monthId: mt.id }); }
+      (e.pays || (e.pays = [])).push({ date: v.date, note: ["Paid ahead on " + fdate(v.date), v.note].filter(Boolean).join(" · "), shares: x.shares, jamii: x.jamii, repay: L ? x.repay : 0, erepay: 0 });
+      if (mt.closed) { e.fine = finesFor(id, mt); syncMonthFines(mt); }
+    }
+    return main;
   }
   function paymentForm(mid, ym, claim) {
     if (!S.members.length) { toast("Add members first"); return; }
     ym = ym || currentYm();
     openSheet("Record a payment", splitBody(mid, ym, false), (f) => {
       const v = readSplit(f), bad = splitProblem(v); if (bad) { document.getElementById("perr").textContent = bad; return false; }
-      const id = v.memberId, month = v.month || ym;
-      let mt = S.months.find((m) => m.month === month);
-      if (!mt) { mt = { id: uid(), month, date: monthEnd(month), entries: {}, bank: "", notes: "" }; S.months.push(mt); }
-      const e = mt.entries[id] || (mt.entries[id] = { shares: 0, jamii: 0, repay: 0, erepay: 0, fine: 0 });
-      const d = monthDue(id, mt);
-      e.shares += v.shares; e.jamii += v.jamii;
+      const id = v.memberId, month = v.month || ym, mt = saveSplitMonths(v, month);
+      const e = mt.entries[id], d = monthDue(id, mt);
+      e.shares += v.shares;
       if (v.repay && d.normal) { e.repay += v.repay; S.repayments.push({ id: uid(), loanId: d.normal.loan.id, date: v.date, amount: v.repay, monthId: mt.id }); }
       if (v.erepay && d.emerg) { e.erepay += v.erepay; S.repayments.push({ id: uid(), loanId: d.emerg.loan.id, date: v.date, amount: v.erepay, monthId: mt.id }); }
       const fp = v.finesAmt ? payFines(id, v.finesAmt, v.date, mt.id) : [];
       const tripIds = Object.entries(v.trips).map(([ev, a]) => { const tp = { id: uid(), eventId: ev, memberId: id, amount: a, date: v.date, note: v.note }; S.eventPays.push(tp); return tp.id; });
-      (e.pays || (e.pays = [])).push({ date: v.date, note: v.note, shares: v.shares, jamii: v.jamii, repay: v.repay, erepay: v.erepay, fines: v.finesAmt || undefined, finePays: fp.length ? fp : undefined, trips: v.tripsAmt || undefined, tripPayIds: tripIds.length ? tripIds : undefined, total: v.total || v.sum });
+      (e.pays || (e.pays = [])).push({ date: v.date, note: v.note, shares: v.shares, jamii: v.jamiiHere, repay: v.repay, erepay: v.erepay, fines: v.finesAmt || undefined, finePays: fp.length ? fp : undefined, trips: v.tripsAmt || undefined, tripPayIds: tripIds.length ? tripIds : undefined, total: v.total || v.sum });
       if (mt.closed) { e.fine = finesFor(id, mt); syncMonthFines(mt); }
       save(); toast("Payment saved"); if (claim) decideClaim(claim.id, "approved", ""); go("month/" + mt.id); render();
     });
@@ -1079,7 +1144,7 @@
     (f) => {
       const v = readSplit(f), err = document.getElementById("perr"), bad = splitProblem(v); if (bad) { err.textContent = bad; return false; }
       const what = [v.shares ? "Hisa" : "", v.jamii ? "Jamii" : "", v.repay ? "Loan" : "", v.erepay ? "Emergency loan" : "", v.finesAmt ? "Fines" : "", v.tripsAmt ? "Trip" : ""].filter(Boolean).join(", ");
-      const parts = { month: v.month, shares: v.shares, jamii: v.jamii, repay: v.repay, erepay: v.erepay, fines: v.finesAmt, trips: v.trips };
+      const parts = { month: v.month, shares: v.shares, jamii: v.jamii, repay: v.repay, erepay: v.erepay, fines: v.finesAmt, trips: v.trips, ahead: v.ahead };
       err.textContent = "Sending...";
       sb.rpc("submit_claim", { p_amount: v.total || v.sum, p_date: v.date, p_what: what, p_note: v.note, p_parts: parts })
         .then(({ error }) => { if (error) throw error; closeSheet(); toast("Sent to the treasurer"); return pullClaims(); }).then(render)
@@ -1092,7 +1157,8 @@
     const p = c.parts || {}; if (!Object.keys(p).length) return "";
     const fines = num(p.fines), trips = Object.values(p.trips || {}).reduce((a, x) => a + num(x), 0);
     const bits = [p.shares ? "Hisa " + money(p.shares) : "", p.jamii ? "Jamii " + money(p.jamii) : "", p.repay ? "Loan " + money(p.repay) : "", p.erepay ? "Emergency " + money(p.erepay) : "", fines ? "Fines " + money(fines) : "", trips ? "Trip " + money(trips) : ""].filter(Boolean);
-    return bits.length ? `<div class="meta">${p.month ? monthLabel(p.month) + ": " : ""}${bits.join(" · ")}</div>` : "";
+    const ah = (p.ahead || []).map((a) => `<div class="meta">${monthLabel(a.month)}: ${[a.shares ? "Hisa " + money(a.shares) : "", a.jamii ? "Jamii " + money(a.jamii) : "", a.repay ? "Loan " + money(a.repay) : ""].filter(Boolean).join(" · ")}</div>`).join("");
+    return (bits.length ? `<div class="meta">${p.month ? monthLabel(p.month) + ": " : ""}${bits.join(" · ")}</div>` : "") + ah;
   }
   function claimList() {
     const list = C.claims || []; if (!list.length) return "";
