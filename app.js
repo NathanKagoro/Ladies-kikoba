@@ -1444,7 +1444,7 @@
         l.origAmount = num(g("origAmount")) || l.origAmount; l.origDate = g("origDate") || l.origDate;
         l.amount = em ? amount / (1 + l.rate / 100) : amount;
         if (!em) { const ar = num(g("arrears")); if (ar !== num(l.arrears)) { l.arrears = ar; delete l.arrearsItems; if (ar) l.arrearsItems = [{ ym: S.settings.openingDate.slice(0, 7), amount: ar }]; } }
-      } else { l.amount = amount; if (g("date")) l.date = g("date"); }
+      } else { l.amount = amount; if (g("date")) { l.date = g("date"); S.repayments.forEach((r) => { if (r.offsetBy === l.id) r.date = l.date; }); } } // old loans were paid off the day this one was given
       if (l.closed) { l.closedDate = g("closedDate") || l.closedDate; l.interestPaid = num(g("interestPaid")); }
       else if (em) { l.instalment = r2((l.amount * (1 + l.rate / 100)) / Math.max(1, l.months)); }
       else { l.months = Math.max(1, num(g("months")) || l.months); l.instalment = g("recalc") ? r2(pmt(l.opening ? l.amount : l.amount, l.rate, l.months)) : num(g("instalment")) || l.instalment; }
@@ -1659,6 +1659,28 @@
     return `<div class="row"><div class="avatar">${ic(x.type === "expense" ? "doc" : "bank")}</div><div class="main"><div class="title">${esc(x.desc || TX[x.type])}</div><div class="meta">${x.type === "expense" ? (x.fund === "jamii" ? "Jamii" : "Main fund") : TX[x.type]} · ${fdate(x.date)}</div></div>
       <div class="end ${x.type === "bankInterest" ? "" : "bad-t"}">${sign} ${money(x.amount)}</div><button class="icon-btn sm" data-act="delTxn" data-id="${x.id}" aria-label="Delete">×</button></div>`;
   }
+  // Every movement of money in and out of the bank since the opening balance, like a bank statement
+  function bankStatement() {
+    const s = S.settings, rows = [], by = {}, add = (d, mid, k, a) => { if (!a) return; const key = d + "|" + mid; const r = by[key] || (by[key] = { d, mid, parts: {}, amount: 0 }); r.parts[k] = (r.parts[k] || 0) + a; r.amount += a; };
+    for (const mt of S.months) for (const mid in mt.entries) {
+      const e = mt.entries[mid], pays = e.pays && e.pays.length ? e.pays : null;
+      if (pays) { let sh = 0, jm = 0; for (const p of pays) { add(p.date || mt.date, mid, "Hisa", num(p.shares)); add(p.date || mt.date, mid, "Jamii", num(p.jamii)); sh += num(p.shares); jm += num(p.jamii); }
+        add(mt.date, mid, "Hisa", r2(num(e.shares) - sh)); add(mt.date, mid, "Jamii", r2(num(e.jamii) - jm)); }
+      else { add(mt.date, mid, "Hisa", num(e.shares)); add(mt.date, mid, "Jamii", num(e.jamii)); }
+      add(mt.date, mid, "Annual", num(e.annual));
+    }
+    for (const r of S.repayments) if (!r.offsetBy) { const l = S.loans.find((x) => x.id === r.loanId); if (l) add(r.date, l.memberId, l.type === "emergency" ? "Emergency loan" : "Loan", r.amount); }
+    for (const f of S.fines) { for (const p of f.payments || []) add(p.date, f.memberId, "Fines", p.amount); const rest = finePaidBy(f) - (f.payments || []).reduce((a, p) => a + p.amount, 0); if (rest >= 0.01) add(f.paidDate || f.date, f.memberId, "Fines", rest); }
+    for (const p of S.eventPays) if (!p.opening) { const ev = S.events.find((e) => e.id === p.eventId); add(p.date, p.memberId, ev ? ev.name : "Trip", p.amount); }
+    for (const r of Object.values(by)) rows.push({ d: r.d, label: "Payment from " + mname(r.mid), meta: Object.entries(r.parts).map(([k, v]) => k + " " + money(v)).join(" · "), amount: r.amount });
+    for (const l of S.loans) if (!l.closed && !l.opening) rows.push({ d: l.date, label: (l.type === "emergency" ? "Emergency loan to " : "Loan to ") + mname(l.memberId), meta: l.offset ? `${money(l.amount)} less ${money(l.offset)} used to pay off her old loans` : "", amount: -(l.amount - num(l.offset)) });
+    for (const p of S.payouts) rows.push({ d: p.date, label: "Rambi rambi: " + p.label + " (" + first(mname(p.memberId)) + ")", meta: "", amount: -p.amount });
+    for (const x of S.txns) if (!x.opening) rows.push({ d: x.date, label: x.desc || TX[x.type], meta: TX[x.type], amount: x.type === "bankInterest" ? x.amount : -x.amount });
+    for (const pr of S.profits) rows.push({ d: pr.date, label: "Profit share paid out", meta: "", amount: -pr.lines.reduce((a, l) => a + l.paid, 0) });
+    rows.sort((a, b) => a.d.localeCompare(b.d) || b.amount - a.amount);
+    let bal = num(s.openingBank);
+    return { opening: bal, rows: rows.filter((r) => Math.abs(r.amount) >= 0.01).map((r) => ({ ...r, bal: (bal = r2(bal + r.amount)) })) };
+  }
   function viewBank() {
     const g = groupTotals(); const list = [...S.txns].sort((a, b) => b.date.localeCompare(a.date));
     return topbar("Bank & expenses", "more") + `
@@ -1667,7 +1689,13 @@
       <div class="stat p"><div class="ic">${ic("doc")}</div><small>Expenses</small><b>${money(g.expenses)}</b></div>
       <div class="stat"><div class="ic">${ic("piggy")}</div><small>Bank balance</small><b>${money(g.bank)}</b></div></div>
       <button class="btn block" data-act="addTxn" style="margin-bottom:16px">${ic("plus")}Add an entry</button>
-      ${list.length ? `<div class="list">${list.map(txnRow).join("")}</div>` : empty("Add bank interest, charges and group spending here so the bank balance stays right.", "bank")}`;
+      ${list.length ? `<div class="list">${list.map(txnRow).join("")}</div>` : empty("Add bank interest, charges and group spending here so the bank balance stays right.", "bank")}
+      ${(() => { const B = bankStatement(), T = today(), shown = B.rows.filter((r) => r.d <= T);
+        return `<div class="section-title"><h2>Bank statement</h2><span class="muted small">Newest first · balance after each</span></div>
+        <div class="list stmt">${[...shown].reverse().map((r) => `<div class="row"><div class="main"><div class="title wrap">${esc(r.label)}</div><div class="meta">${fdate(r.d)}${r.meta ? " · " + esc(r.meta) : ""}</div></div>
+          <div class="end"><span class="${r.amount < 0 ? "bad-t" : "ok-t"}">${r.amount < 0 ? "−" : "+"}${money(Math.abs(r.amount))}</span><small>${money(r.bal)}</small></div></div>`).join("")}
+          <div class="row"><div class="main"><div class="title">Opening balance</div><div class="meta">${fdate(S.settings.openingDate)}</div></div><div class="end"><b>${money(B.opening)}</b></div></div></div>
+        ${B.rows.length > shown.length ? `<p class="muted small">${B.rows.length - shown.length} entries dated after today are not shown yet.</p>` : ""}`; })()}`;
   }
   function txnForm(presetEvent) {
     openSheet("Add an entry", `
