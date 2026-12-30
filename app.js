@@ -767,7 +767,9 @@
       if (!l) return null;
       const before = ledger(l, prevEnd);
       const amount = type === "emergency" ? (addMonths(l.origDate || l.date, l.months) <= mt.date ? before.owed : 0) : Math.min(l.instalment + loanShortfall(l, prevEnd), before.balance * (1 + l.rate / 1200));
-      const paid = own.filter((r) => r.loanId === l.id).reduce((a, r) => a + r.amount, 0);
+      // Paid this month: payments recorded for this month, plus repayments made straight on the loan
+      // (from the loan page, or out of a new loan) dated within the month
+      const paid = S.repayments.filter((r) => r.loanId === l.id && (r.monthId ? r.monthId === mt.id : r.date > prevEnd && r.date <= mt.date)).reduce((a, r) => a + r.amount, 0);
       return { loan: l, amount, paid };
     };
     const e = mt.entries[mid] || {};
