@@ -676,6 +676,7 @@
         <div class="kv"><span>Interest paid</span><b>${money(t.interest)}</b></div>${t.unpaidFines ? `<div class="kv"><span>Unpaid fines</span><b class="bad-t">${money(t.unpaidFines)}</b></div>` : ""}</div>
       ${isRO() && meMember() && meMember().id === id ? `<button class="btn block" data-act="claimNew" style="margin-bottom:12px">${ic("plus")}I have made a payment</button>${claimList()}` : ""}
       ${noteCard(m.notes, "memberNote", id)}
+      <div class="btn-row" style="margin-bottom:10px"><button class="btn ghost" data-act="addFine" data-id="${id}">${ic("plus")}Add a fine</button></div>
       <div class="btn-row"><button class="btn" data-act="newLoan" data-id="${id}">${ic("coins")}New loan</button><button class="btn ghost" data-act="pastLoan" data-id="${id}">${ic("book")}Add past loan</button></div>
       <div class="section-title"><h2>Current loans</h2><a href="#" data-act="existingLoan" data-id="${id}">Add existing</a></div>
       ${loans.length ? `<div class="list">${loans.map(loanRow).join("")}</div>` : empty("No current loans.", "coins")}
@@ -815,14 +816,15 @@
     return items.map((x) => (w.has(x.key) ? { ...x, waived: true, waiveNote: w.get(x.key).waiveNote, waivedOn: w.get(x.key).waivedOn } : x));
   }
   const fineTotal = (items) => Math.round(items.filter((x) => !x.waived).reduce((a, x) => a + x.amount, 0) * 100) / 100;
-  function finesFor(mid, mt) { return fineTotal(withWaivers(penaltyItems(mid, mt), monthFine(mid, mt))); }
+  function finesFor(mid, mt) { const prev = monthFine(mid, mt); return fineTotal(withWaivers(penaltyItems(mid, mt), prev).concat(((prev && prev.items) || []).filter((x) => x.manual))); }
   function fineItems(mid, mt) { return withWaivers(penaltyItems(mid, mt), monthFine(mid, mt)); }
   function syncMonthFines(mt) {
     const old = S.fines.filter((f) => f.monthId === mt.id);
     S.fines = S.fines.filter((f) => f.monthId !== mt.id);
     for (const id in mt.entries) {
       const e = mt.entries[id], prev = old.find((f) => f.memberId === id);
-      const items = withWaivers(penaltyItems(id, mt), prev), amount = items.length ? fineTotal(items) : num(e.fine);
+      // Lines the treasurer added by hand stay when the penalties are worked out again
+      const items = withWaivers(penaltyItems(id, mt), prev).concat(((prev && prev.items) || []).filter((x) => x.manual)), amount = items.length ? fineTotal(items) : num(e.fine);
       e.fine = amount;
       if (!items.length && amount <= 0) continue;
       S.fines.push({ id: prev ? prev.id : uid(), memberId: id, date: mt.date, amount, reason: "Penalties for " + monthLabel(mt.month), paid: prev ? prev.paid : false, paidDate: prev ? prev.paidDate : undefined, paidFull: prev ? prev.paidFull : undefined, payments: prev ? prev.payments : undefined, monthId: mt.id, note: prev ? prev.note : undefined, items });
@@ -1682,8 +1684,9 @@
       <div class="kv"><span>Paid so far</span><b>${money(finePaidBy(f))}</b></div>
       <div class="kv"><span>Still to pay</span><b class="${fineLeft(f) >= 1 ? "bad-t" : ""}">${money(fineLeft(f))}</b></div>
       ${finePays(f).length ? `<div class="section-title"><h2>Payments towards it</h2></div><div class="list">${finePays(f).map((x) => `<div class="row"><div class="main"><div class="title">${money(x.amount)}</div><div class="meta">${fdate(x.date)}</div></div></div>`).join("")}</div>` : ""}
-      ${items.length ? `<div class="section-title"><h2>What it is for</h2>${waivedN ? `<span class="muted small">${waivedN} waived</span>` : ""}</div><div class="list">${items.map((x, k) => `<div class="row ${x.waived ? "waived" : ""}"><div class="main"><div class="title wrap" style="font-size:14px">${esc(x.label)}</div>${x.waived ? `<div class="meta">Waived${x.waiveNote ? ": " + esc(x.waiveNote) : ""}</div>` : ""}</div><div class="end ${x.amount < 0 || x.waived ? "" : "bad-t"}">${x.amount < 0 ? "−" : ""}${money(Math.abs(x.amount))}</div>${x.amount > 0 && !isRO() ? `<button type="button" class="btn ${x.waived ? "soft" : "ghost"} small" data-act="waiveItem" data-id="${f.id}" data-i="${k}">${x.waived ? "Undo" : "Waive"}</button>` : ""}</div>`).join("")}
+      ${items.length ? `<div class="section-title"><h2>What it is for</h2>${waivedN ? `<span class="muted small">${waivedN} waived</span>` : ""}</div><div class="list">${items.map((x, k) => `<div class="row ${x.waived ? "waived" : ""}"><div class="main"><div class="title wrap" style="font-size:14px">${esc(x.label)}</div>${x.waived ? `<div class="meta">Waived${x.waiveNote ? ": " + esc(x.waiveNote) : ""}</div>` : ""}</div><div class="end ${x.amount < 0 || x.waived ? "" : "bad-t"}">${x.amount < 0 ? "−" : ""}${money(Math.abs(x.amount))}</div>${x.amount > 0 && !isRO() ? (x.manual && f.items.length > 1 ? `<button type="button" class="icon-btn sm" data-act="delFineLine" data-id="${f.id}" data-i="${k}" aria-label="Remove">×</button>` : "") + `<button type="button" class="btn ${x.waived ? "soft" : "ghost"} small" data-act="waiveItem" data-id="${f.id}" data-i="${k}">${x.waived ? "Undo" : "Waive"}</button>` : ""}</div>`).join("")}
         <div class="row"><div class="main"><div class="title">Total</div></div><div class="end"><b>${money(f.amount)}</b></div></div></div>` : ""}
+      ${isRO() ? "" : `<button type="button" class="btn ghost block" data-act="addFineLine" data-id="${f.id}" style="margin-bottom:12px">${ic("plus")}Add to this fine</button>`}
       ${f.note ? `<div class="note">${esc(f.note)}</div>` : ""}
       <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note" value="${esc(f.note || "")}" placeholder="e.g. agreed to pay at the next meeting"></div>
       ${fineLeft(f) >= 1 ? `<div class="grid2"><div class="field"><label>Pay towards it</label><input type="number" inputmode="numeric" name="payAmt" min="0" max="${Math.ceil(fineLeft(f))}" placeholder="0"></div><div class="field"><label>Date paid</label><input type="date" name="paidDate" value="${today()}"></div></div>` : ""}
@@ -1705,11 +1708,33 @@
       <button class="btn block" data-act="addFine" style="margin-bottom:16px">${ic("plus")}Add a fine</button>
       ${list.length ? `<div class="list">${list.map(fineRow).join("")}</div>` : empty("No fines.")}`;
   }
-  function fineForm() {
-    openSheet("Add a fine", `<div class="field"><label>Member</label><select name="memberId">${memberOptions()}</select></div>
-      <div class="field"><label>Reason</label><select name="reason"><option>Missed contribution</option><option>Late repayment</option><option>Other</option></select></div>
-      <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" value="${S.settings.missFine}" required></div><div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>`,
-    (f) => { const a = num(f.get("amount")); if (a <= 0) return false; S.fines.push({ id: uid(), memberId: f.get("memberId"), reason: f.get("reason"), amount: a, date: f.get("date") || today(), paid: false }); save(); toast("Saved"); render(); });
+  const FINE_REASONS = ["Missed hisa", "Late loan instalment", "Late emergency loan", "Missed Jamii", "Late to a meeting", "Other"];
+  function fineForm(mid) {
+    openSheet("Add a fine", `<div class="field"><label>Member</label><select name="memberId">${memberOptions(mid)}</select></div>
+      <div class="field"><label>What it is for</label><select name="kind" id="fk">${FINE_REASONS.map((r) => `<option>${r}</option>`).join("")}</select></div>
+      <div class="field" id="fkw"><label>Details <span class="muted">(optional)</span></label><input type="text" name="detail" placeholder="e.g. November 2026"></div>
+      <div class="grid2"><div class="field"><label>Amount</label><input type="number" name="amount" value="${S.settings.missFine}" required></div><div class="field"><label>Date</label><input type="date" name="date" value="${today()}"></div></div>
+      <div class="field"><label>Note <span class="muted">(optional)</span></label><input type="text" name="note"></div>`,
+    (f) => {
+      const a = num(f.get("amount")); if (a <= 0) return false;
+      const label = [f.get("kind"), String(f.get("detail") || "").trim()].filter(Boolean).join(", ");
+      S.fines.push({ id: uid(), memberId: f.get("memberId"), reason: label, amount: a, date: f.get("date") || today(), paid: false, manual: true, note: String(f.get("note") || "").trim() || undefined, items: [{ label, amount: a, manual: true }] });
+      save(); toast("Fine added"); render();
+    });
+  }
+  // Add a line to an existing fine, or take off a line that was added by hand
+  function fineLineForm(fid) {
+    const f = S.fines.find((x) => x.id === fid); if (!f) return;
+    openSheet("Add to this fine", `<div class="note">${esc(mname(f.memberId))} · ${esc(f.reason)}</div>
+      <div class="field"><label>What it is for</label><input type="text" name="label" required placeholder="e.g. Penalty on November hisa"></div>
+      <div class="field"><label>Amount</label><input type="number" name="amount" required></div>`,
+    (fd) => {
+      const a = num(fd.get("amount")), label = String(fd.get("label") || "").trim(); if (!a || !label) return false;
+      if (!f.items || !f.items.length) f.items = [{ label: f.reason, amount: f.amount }];
+      f.items.push({ label, amount: a, manual: true }); f.amount = fineTotal(f.items);
+      const mt = f.monthId && S.months.find((m) => m.id === f.monthId); if (mt && mt.entries[f.memberId]) mt.entries[f.memberId].fine = f.amount;
+      settleFine(f); save(); toast("Added"); setTimeout(() => fineInfo(fid), 0); render();
+    });
   }
 
   /* Bank & expenses */
@@ -2443,8 +2468,10 @@
       editLoan: () => editLoanForm(id),
       delLoan: () => { if (confirm("Delete this loan and its repayments?")) { S.loans = S.loans.filter((l) => l.id !== id); S.repayments = S.repayments.filter((r) => r.loanId !== id && r.offsetBy !== id); save(); toast("Deleted"); go("loans"); } },
       addPayout: () => payoutForm(), delPayout: () => { if (confirm("Delete this entry?")) { S.payouts = S.payouts.filter((p) => p.id !== id); save(); render(); } },
-      addFine: () => fineForm(),
+      addFine: () => fineForm(id),
       fineInfo: () => fineInfo(id),
+      addFineLine: () => { closeSheet(); fineLineForm(id); },
+      delFineLine: () => { const f = S.fines.find((x) => x.id === id); if (!f || !confirm("Take this line off the fine?")) return; f.items.splice(Number(el.dataset.i), 1); f.amount = fineTotal(f.items); const mt = f.monthId && S.months.find((m) => m.id === f.monthId); if (mt && mt.entries[f.memberId]) mt.entries[f.memberId].fine = f.amount; settleFine(f); save(); render(); fineInfo(id); },
       waiveItem: () => {
         const f = S.fines.find((x) => x.id === id), it = f && f.items[Number(el.dataset.i)]; if (!it) return;
         if (!it.waived) { const r = prompt("Reason for waiving (optional), e.g. bank delay", ""); if (r === null) return; it.waived = true; it.waiveNote = r.trim(); it.waivedOn = today(); }
